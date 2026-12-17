@@ -1,0 +1,743 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Lesson planner</title>
+<meta name="description" content="Monthly lesson planner for multiple classes with NJ standards, district calendar import and PDF auto-fill.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Outfit:wght@500;600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;
+--bg:light-dark(#ffffff,#10141d);--ink:light-dark(#18202e,#e8ecf4);--mute:light-dark(#5b6577,#9aa5b8);
+--line:light-dark(#dfe3ea,#283041);--soft:light-dark(#f3f5f9,#171d29);--card:light-dark(#ffffff,#141a25);
+--blue:light-dark(#1d3f8f,#203f86);--blue2:light-dark(#2a56b8,#6f97ee);--sun:#ffc93c;--sunink:#3a2a00;
+--closed:light-dark(#fff1d6,#33290f);--closedink:light-dark(#8a5a00,#ffd57a);--event:light-dark(#e8eefc,#1c2740);--eventink:light-dark(#1d3f8f,#a9c2ff);
+--danger:light-dark(#b42318,#ff8a80);
+--wk:light-dark(#fdeaea,#2c191c);--wkink:light-dark(#b4403b,#ff9c95);--half:light-dark(#ffeedd,#3a2614);--halfink:light-dark(#b54708,#ffb77a);--del:light-dark(#efe7fb,#271d3a);--delink:light-dark(#6b3fb5,#c9a8ff)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}[hidden]{display:none!important}
+html,body{height:100%}
+body{background:var(--bg);color:var(--ink);font:16px/1.5 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:Outfit,Inter,system-ui,sans-serif;line-height:1.08;margin:0}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:3px solid var(--sun);outline-offset:2px}
+.pad{padding-left:max(5vw,16px,env(safe-area-inset-left,0px));padding-right:max(5vw,16px,env(safe-area-inset-right,0px))}
+header{background:var(--blue);color:#fff;margin-top:calc(-1*env(safe-area-inset-top,0px));padding-top:calc(env(safe-area-inset-top,0px) + 22px);padding-bottom:18px}
+.hwrap{max-width:1240px;margin:0 auto;display:flex;flex-wrap:wrap;gap:14px 24px;align-items:end;justify-content:space-between}
+.brand h1{font-size:clamp(30px,4.4vw,46px);font-weight:700}
+.brand p{margin:4px 0 0;color:#cfdaf5;font-size:15px}
+.tabs{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.tab{min-height:44px;padding:8px 14px 8px 12px;border-radius:999px;border:2px solid rgba(255,255,255,.28);background:transparent;color:#fff;display:flex;align-items:center;gap:8px;font-weight:600;font-size:15px}
+.tab i{width:12px;height:12px;border-radius:50%;background:var(--c);flex:none}
+.tab[aria-pressed=true]{background:#fff;color:#18202e;border-color:#fff}
+.tab.add{border-style:dashed}
+.bar{max-width:1240px;margin:0 auto;display:flex;flex-wrap:wrap;gap:10px 16px;align-items:center;justify-content:space-between;padding-block:18px 10px}
+.month{display:flex;align-items:center;gap:8px}
+.month h2{font-size:clamp(26px,3.4vw,36px);font-weight:600;min-width:7.5em}
+.ib{width:44px;height:44px;border-radius:12px;border:1px solid var(--line);background:var(--card);display:grid;place-items:center;font-size:20px}
+.btn{min-height:44px;padding:8px 16px;border-radius:12px;border:1px solid var(--line);background:var(--card);font-weight:600;font-size:15px;display:inline-flex;align-items:center;gap:8px}
+.btn.pri{background:var(--blue);border-color:var(--blue);color:#fff}
+.btn.sun{background:var(--sun);border-color:var(--sun);color:var(--sunink)}
+.btn.ghost{background:transparent}
+.btn.danger{color:var(--danger)}
+.tools{display:flex;gap:8px;flex-wrap:wrap}
+.status{max-width:1240px;margin:0 auto;color:var(--mute);font-size:13px;padding-bottom:8px;display:flex;gap:14px;flex-wrap:wrap}
+.legend{display:flex;gap:14px;flex-wrap:wrap}
+.legend span{display:inline-flex;align-items:center;gap:6px}
+.legend b{width:14px;height:14px;border-radius:4px;display:inline-block}
+main{padding-bottom:48px}
+.cal{max-width:1240px;margin:0 auto;border:1px solid var(--line);border-radius:16px;overflow:hidden;background:var(--line);display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:1px}
+.dow{background:var(--soft);padding:8px 10px;font-size:13px;font-weight:600;color:var(--mute)}
+.day{background:var(--card);min-height:clamp(64px,11vw,128px);padding:8px;border:0;text-align:left;display:flex;flex-direction:column;gap:4px;position:relative;font-size:13px}
+.day:hover{background:var(--soft)}
+.day.out{background:var(--soft);color:var(--mute)}
+.day.out .n{opacity:.55}
+.day.wk{background:var(--wk)}.day.wk .n{color:var(--wkink)}
+.day.out.wk{background:color-mix(in srgb,var(--wk) 60%,var(--soft))}
+.day.wk.closed{background:var(--wk)}.day.wk .ev{background:transparent;color:var(--wkink);padding:0;font-weight:500}
+.day.closed{background:var(--closed)}
+.ev.t{font-weight:700}.ev.half{background:var(--half);color:var(--halfink)}.ev.delayed{background:var(--del);color:var(--delink)}.ev.regular{display:none}
+.dtype select{font-weight:600}
+.day .n{font-family:Outfit,Inter,sans-serif;font-weight:600;font-size:17px;line-height:1}
+.day.today .n{background:var(--sun);color:var(--sunink);border-radius:999px;padding:4px 8px;margin:-4px -4px 0;align-self:flex-start}
+.ev{color:var(--eventink);background:var(--event);border-radius:6px;padding:2px 6px;font-size:12px;font-weight:500;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.closed .ev{background:transparent;color:var(--closedink);padding:0;font-weight:600}
+.pl{border-left:4px solid var(--c);padding:3px 6px;background:color-mix(in srgb,var(--c) 14%,transparent);border-radius:0 6px 6px 0;font-weight:600;font-size:12.5px;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
+.pl small{display:block;font-weight:500;color:var(--mute)}
+.dot{display:none;width:9px;height:9px;border-radius:50%;background:var(--c)}
+@media(max-width:720px){.day{padding:6px 4px;align-items:center}.day .ev,.day .pl{display:none}.day .dot{display:block}.day.closed::after,.day.half::after,.day.delayed::after{content:"";width:9px;height:3px;border-radius:2px;background:var(--closedink)}.day.half::after{background:var(--halfink)}.day.delayed::after{background:var(--delink)}.dow{padding:6px 2px;text-align:center}.month h2{min-width:0}}
+.empty{max-width:1240px;margin:0 auto 18px;border:2px dashed var(--line);border-radius:16px;padding:22px;display:flex;flex-wrap:wrap;gap:12px 24px;align-items:center;justify-content:space-between}
+.empty h3{font-size:22px}.empty p{margin:4px 0 0;color:var(--mute)}
+/* drawer */
+.scrim{position:fixed;inset:0;background:rgba(10,14,24,.45);z-index:20}
+.drawer{position:fixed;top:0;right:0;bottom:0;width:min(640px,100%);background:var(--bg);z-index:21;display:flex;flex-direction:column;box-shadow:-12px 0 40px rgba(0,0,0,.25)}
+.dh{background:var(--c,var(--blue));color:#fff;padding:calc(env(safe-area-inset-top,0px) + 16px) calc(20px + env(safe-area-inset-right,0px)) 16px 20px;display:flex;gap:10px;align-items:start}
+.dh .t{flex:1}
+.dh h2{font-size:clamp(22px,3vw,28px)}
+.dh p{margin:4px 0 0;font-size:14px;opacity:.9}
+.dh .ib{background:rgba(255,255,255,.16);border-color:rgba(255,255,255,.3);color:#fff}
+.db{flex:1;overflow:auto;padding:18px calc(20px + env(safe-area-inset-right,0px)) calc(28px + env(safe-area-inset-bottom,0px)) 20px;display:flex;flex-direction:column;gap:16px}
+.note{border-radius:12px;padding:10px 14px;font-size:14px}
+.note.closed{background:var(--closed);color:var(--closedink);font-weight:600}
+.note.ev{white-space:normal;font-size:14px;padding:10px 14px}
+label.f{display:flex;flex-direction:column;gap:6px;font-weight:600;font-size:14px}
+label.f span{display:flex;justify-content:space-between;gap:8px;align-items:center}
+label.f em{font-style:normal;font-weight:400;color:var(--mute);font-size:13px}
+input[type=text],input[type=date],select,textarea{width:100%;border:1px solid var(--line);background:var(--card);border-radius:10px;padding:10px 12px;font-size:16px;font-weight:400}
+textarea{min-height:88px;resize:vertical;line-height:1.45}
+.drop{border:2px dashed var(--blue2);border-radius:14px;padding:16px;display:flex;gap:14px;align-items:center;background:color-mix(in srgb,var(--blue2) 7%,transparent)}
+.drop.over{background:color-mix(in srgb,var(--blue2) 18%,transparent)}
+.drop svg{flex:none}
+.drop div{flex:1}
+.drop b{display:block}
+.drop small{color:var(--mute)}
+.drop .msg{font-size:14px;margin-top:4px}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.saved{font-size:13px;color:var(--mute)}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chip{font-size:12.5px;border-radius:999px;padding:3px 9px;background:var(--event);color:var(--eventink);font-weight:600}
+.spin{width:18px;height:18px;border:3px solid currentColor;border-right-color:transparent;border-radius:50%;animation:s 1s linear infinite;display:inline-block;vertical-align:-3px}
+@keyframes s{to{transform:rotate(1turn)}}
+@media(prefers-reduced-motion:reduce){.spin{animation:none}}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:12px;overflow:hidden;background:var(--card)}
+.seg button{min-height:44px;padding:8px 16px;border:0;background:transparent;font-weight:600;font-size:15px}
+.seg button[aria-pressed=true]{background:var(--blue);color:#fff}
+.pv .ptitle{font-size:24px;margin:0 0 4px;font-family:Outfit,Inter,sans-serif}
+.pv .sec{border-top:1px solid var(--line);padding:14px 0}
+.pv .sec h4{margin:0 0 8px;font-size:15px;display:flex;gap:10px;align-items:center}
+.pv .sec h4 b{width:26px;height:26px;border-radius:50%;background:var(--c);color:#fff;font-size:13px;display:grid;place-items:center;flex:none}
+.pv p{margin:0 0 6px}.pv ul,.pv ol{margin:0;padding-left:22px}.pv li{margin:2px 0}
+.none{color:var(--mute);font-style:italic}
+body.viewing .day .pl{cursor:pointer}
+
+.foot{border-top:1px solid var(--line);background:var(--bg);padding:12px calc(20px + env(safe-area-inset-right,0px)) calc(12px + env(safe-area-inset-bottom,0px)) 20px;display:flex;flex-wrap:wrap;gap:10px 14px;align-items:center;justify-content:space-between}
+.foot .row{margin-left:auto}
+.confirm{display:flex;flex-direction:column;gap:2px;font-size:14px;flex:1 1 220px}.confirm b{font-size:16px;color:var(--danger)}
+.btn.dangerfill{background:var(--danger);border-color:var(--danger);color:#fff}
+#toast{position:fixed;left:50%;transform:translateX(-50%);top:calc(20px + env(safe-area-inset-top,0px));background:var(--ink);color:var(--bg);padding:10px 18px;border-radius:999px;font-weight:600;z-index:40;box-shadow:0 8px 24px rgba(0,0,0,.25)}
+#dReview{display:flex;flex-direction:column;gap:10px}
+.rv{max-height:min(46vh,420px);overflow:auto;border:1px solid var(--line);border-radius:12px}
+.rv div{display:grid;grid-template-columns:minmax(0,8.5em) minmax(0,1fr) auto auto;gap:8px;align-items:center;padding:6px 10px;border-bottom:1px solid var(--line);font-size:14px}
+.rv div:last-child{border-bottom:0}
+.rv time{color:var(--mute);font-size:13px}
+.rv label{display:flex;align-items:center;gap:4px;font-size:12.5px;color:var(--mute);white-space:nowrap}
+.rv input[type=checkbox]{width:20px;height:20px}
+.rv button{width:36px;height:36px;border:0;background:transparent;font-size:16px;border-radius:8px}
+.rv .x{color:var(--danger)}
+@media(max-width:480px){.rv div{grid-template-columns:minmax(0,1fr) auto auto}.rv time{grid-column:1/-1}}
+dialog{border:0;border-radius:18px;padding:0;width:min(520px,calc(100% - 32px));background:var(--bg);color:var(--ink);box-shadow:0 20px 60px rgba(0,0,0,.35)}
+dialog::backdrop{background:rgba(10,14,24,.5)}
+dialog form{padding:22px;display:flex;flex-direction:column;gap:14px}
+dialog h3{font-size:24px}
+dialog p{margin:0;color:var(--mute);font-size:14px}
+.sw{display:flex;gap:8px;flex-wrap:wrap}
+.sw label{position:relative}
+.sw input{position:absolute;opacity:0}
+.sw span{display:block;width:36px;height:36px;border-radius:50%;background:var(--c);border:3px solid transparent}
+.sw input:checked+span{border-color:var(--ink)}
+.sw input:focus-visible+span{outline:3px solid var(--sun)}
+.clist{display:flex;flex-direction:column;gap:6px}
+.clist div{display:flex;align-items:center;gap:10px;padding:8px 10px;border:1px solid var(--line);border-radius:10px}
+.clist i{width:12px;height:12px;border-radius:50%;background:var(--c)}
+.clist b{flex:1}
+
+.hright{display:flex;flex-direction:column;align-items:flex-end;gap:10px}
+@media(max-width:600px){.hright{align-items:flex-start}}
+body{margin:0}
+:root{padding:env(safe-area-inset-top,0px) 0 0}
+</style>
+</head>
+<body>
+
+<header class="pad">
+  <div class="hwrap">
+    <div class="brand"><h1>Lesson planner</h1><p>Plan by month, class by class.</p></div>
+    <div class="hright">
+    <nav class="tabs" id="tabs" aria-label="Classes"></nav></div>
+  </div>
+</header>
+
+<main class="pad">
+  <div class="bar">
+    <div class="month">
+      <button class="ib" id="prev" aria-label="Previous month">‹</button>
+      <h2 id="mtitle">Month</h2>
+      <button class="ib" id="next" aria-label="Next month">›</button>
+      <button class="btn ghost" id="today">Today</button>
+    </div>
+    <div class="tools">
+      <div class="seg" role="group" aria-label="Mode"><button id="modeEdit" aria-pressed="true">Edit</button><button id="modeView" aria-pressed="false">View</button></div>
+      <button class="btn" id="exportBtn" hidden>Export month</button>
+      <button class="btn" id="districtBtn">District calendar</button>
+      <button class="btn" id="classesBtn">Manage classes</button>
+      <button class="btn" id="backupBtn">Back up</button>
+    </div>
+  </div>
+  <div class="status">
+    <div class="legend">
+      <span><b style="background:var(--closed);border:1px solid var(--closedink)"></b>No school</span>
+      <span><b style="background:var(--half)"></b>Half day</span>
+      <span><b style="background:var(--del)"></b>Delayed opening</span>
+      <span><b style="background:var(--wk)"></b>Weekend</span>
+      <span><b style="background:var(--event)"></b>District event</span>
+      <span><b style="background:var(--sun)"></b>Today</span>
+    </div>
+    <span id="store"></span>
+  </div>
+  <div id="empty"></div>
+  <div class="cal" id="cal" role="grid" aria-label="Month calendar"></div>
+</main>
+
+<div class="scrim" id="scrim" hidden></div>
+<aside class="drawer" id="drawer" hidden aria-label="Lesson plan"></aside>
+
+<dialog id="classDlg"><form method="dialog" id="classForm">
+  <h3 id="classDlgT">Add a class</h3>
+  <label class="f">Class name<input type="text" id="cName" placeholder="Period 3 · Grade 7 Math" required></label>
+  <label class="f">Subject and grade <em>helps the auto-fill and standards suggestions</em><input type="text" id="cSubj" placeholder="Math, grade 7"></label>
+  <div class="f" style="font-weight:600;font-size:14px">Colour<div class="sw" id="cColors"></div></div>
+  <div class="row"><button class="btn pri" id="cSave" value="save">Save class</button><button class="btn ghost" value="cancel" formnovalidate>Cancel</button></div>
+</form></dialog>
+
+<dialog id="manageDlg"><form method="dialog">
+  <h3>Your classes</h3>
+  <div class="clist" id="clist"></div>
+  <div class="row"><button class="btn pri" type="button" id="mAdd">Add a class</button><button class="btn ghost" value="close">Done</button></div>
+</form></dialog>
+
+<dialog id="backupDlg"><form method="dialog">
+  <h3>Back up and restore</h3>
+  <p>Your plans are kept only in this browser on this device. Clearing your browsing data, using a private window or switching computers will leave them behind, so download a backup now and then. A backup is also how you move your plans to another computer or browser.</p>
+  <div class="row"><button type="button" class="btn pri" id="bDown">Download backup</button><label class="btn">Restore from backup<input type="file" id="bFile" accept=".json,application/json" hidden></label></div>
+  <div id="bMsg" class="saved" role="status"></div>
+  <div id="bConfirm" hidden></div>
+  <div class="row"><button class="btn ghost" value="close">Done</button></div>
+</form></dialog>
+
+<dialog id="districtDlg"><form method="dialog">
+  <h3>District calendar</h3>
+  <p>Upload the calendar PDF your district posts, or an <b>.ics</b> file if they offer an "iCal" or "Subscribe" link. You'll review what was found before it goes on your calendar. Importing again replaces the old copy.</p>
+  <div class="row"><label class="btn sun">Upload PDF<input type="file" id="dPdf" accept="application/pdf,.pdf" hidden></label><label class="btn">Upload .ics file<input type="file" id="icsFile" accept=".ics,text/calendar" hidden></label></div>
+  <div id="dInfo" class="saved"></div>
+  <div id="dReview" hidden></div>
+  <label class="f">For .ics imports, days containing these words count as no school <em>comma separated</em><input type="text" id="closedWords"></label>
+  <div class="row"><button class="btn ghost" value="close">Done</button><button class="btn ghost danger" type="button" id="dClear">Remove district calendar</button></div>
+</form></dialog>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js"></script>
+<script>
+{
+const $=s=>document.querySelector(s);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const pad=n=>String(n).padStart(2,'0');
+const key=(y,m,d)=>`${y}-${pad(m+1)}-${pad(d)}`;
+const parseKey=k=>{const[y,m,d]=k.split('-').map(Number);return new Date(y,m-1,d)};
+const dkey=dt=>key(dt.getFullYear(),dt.getMonth(),dt.getDate());
+const TODAY=dkey(new Date());
+const COLORS=['#2a56b8','#d9480f','#0b7a75','#9c36b5','#c2255c','#e8a200','#2b8a3e','#495057'];
+const FIELDS=[
+ ['objectives','Objectives','What students will know or be able to do'],
+ ['standards','NJ state standards','NJSLS codes and descriptions'],
+ ['materials','Materials needed',''],
+ ['activities','Activities','Warm-up, instruction, practice, closure'],
+ ['assessment','Assessment','How you will check for understanding'],
+ ['differentiation','Differentiation','IEP/504, ELL, support and enrichment']];
+const DEF_CLOSED='closed,no school,holiday,recess,break,vacation,dismissal for students,professional development,teacher in-service,emergency';
+
+/* ---------- state + storage ---------- */
+const S={dayTypes:{},classes:{},plans:{},district:{events:[],name:'',imported:''},closedWords:DEF_CLOSED,cur:null,y:0,m:0,open:null};
+const ls={get(k,d){try{const v=localStorage.getItem('lp_'+k);return v?JSON.parse(v):d}catch{return d}},set(k,v){try{localStorage.setItem('lp_'+k,JSON.stringify(v))}catch{}}};
+let db=null,base='';
+const pending={};
+function write(kind,id,data){ // kind: classes|plans|settings
+  if(!db){saveLocal();return}
+  const path=`${base}/${kind}/${id}`;
+  const p=pending[path]||(pending[path]={busy:false,next:undefined});
+  p.next=data; if(p.busy)return;
+  (async()=>{p.busy=true;while(p.next!==undefined){const d=p.next;p.next=undefined;
+    try{d===null?await db.doc(path).delete():await db.doc(path).set(d);setStore('Saved to your account')}catch(e){setStore('Could not save — '+(e?.message||'try again'))}}
+    p.busy=false})();
+}
+function setStore(t){$('#store').textContent=t}
+
+function loadLocal(){S.classes=ls.get('classes',{});S.plans=ls.get('plans',{});S.dayTypes=ls.get('daytypes',{});
+  const d=ls.get('district',null);S.district=d?.district||{events:[],name:'',imported:''};S.closedWords=d?.closedWords||DEF_CLOSED}
+function saveLocal(){
+  try{localStorage.setItem('lp_classes',JSON.stringify(S.classes));localStorage.setItem('lp_plans',JSON.stringify(S.plans));
+    localStorage.setItem('lp_district',JSON.stringify({district:S.district,closedWords:S.closedWords}));localStorage.setItem('lp_daytypes',JSON.stringify(S.dayTypes));
+    setStore('Saved on this device')}
+  catch(e){setStore(e?.name==='QuotaExceededError'?'This browser is out of storage space. Download a backup now.':'This browser is blocking storage, so changes won\'t be kept.')}
+}
+// another tab of the planner changed something: pick it up
+addEventListener('storage',e=>{if(!e.key||!/^lp_(classes|plans|district|daytypes)$/.test(e.key))return;
+  const keep=S.open?.dirty?S.plans[S.open.id]:undefined;loadLocal();if(S.open?.dirty&&keep)S.plans[S.open.id]=keep;pickClass();render();if(S.open)refreshDrawerHead()});
+try{navigator.storage?.persist?.()}catch{}
+
+
+/* ---------- classes ---------- */
+function classList(){return Object.values(S.classes).sort((a,b)=>(a.order||0)-(b.order||0)||a.name.localeCompare(b.name))}
+function pickClass(){const l=classList();if(!S.cur||!S.classes[S.cur])S.cur=(l.find(c=>c.id===ls.get('cur',''))||l[0]||{}).id||null}
+function setCur(id){if(id===S.cur)return;guard(()=>setCur2(id))}
+function setCur2(id){if(S.open&&!view)shut();S.cur=id;ls.set("cur",id);render();if(S.open)(view?openView:openDay)(S.open.date)}
+function renderTabs(){
+  const l=classList();
+  $('#tabs').innerHTML=l.map(c=>`<button class="tab" style="--c:${esc(c.color)}" aria-pressed="${c.id===S.cur}" data-id="${esc(c.id)}"><i></i>${esc(c.name)}</button>`).join('')+`<button class="tab add" id="addTab">+ Add class</button>`;
+}
+let editing=null;
+function openClassDlg(id){
+  editing=id||null;const c=id?S.classes[id]:{name:'',subject:'',color:COLORS[classList().length%COLORS.length]};
+  $('#classDlgT').textContent=id?'Edit class':'Add a class';
+  $('#cName').value=c.name;$('#cSubj').value=c.subject||'';
+  $('#cColors').innerHTML=COLORS.map(col=>`<label style="--c:${col}"><input type="radio" name="col" value="${col}" ${col===c.color?'checked':''} aria-label="Colour ${col}"><span></span></label>`).join('');
+  $('#classDlg').showModal();
+}
+$('#classForm').addEventListener('submit',e=>{
+  if(e.submitter?.value!=='save')return;
+  const name=$('#cName').value.trim();if(!name){e.preventDefault();return}
+  const id=editing||('c'+Date.now().toString(36));
+  const c={id,name,subject:$('#cSubj').value.trim(),color:(document.querySelector('[name=col]:checked')||{}).value||COLORS[0],order:editing?S.classes[editing].order||0:Date.now()};
+  S.classes[id]=c;write('classes',id,c);S.cur=id;ls.set('cur',id);render();if($('#manageDlg').open)renderManage();
+});
+function renderManage(){
+  const l=classList();
+  $('#clist').innerHTML=l.length?l.map(c=>`<div style="--c:${esc(c.color)}"><i></i><b>${esc(c.name)}</b><button type="button" class="btn ghost" data-edit="${esc(c.id)}">Edit</button><button type="button" class="btn ghost danger" data-del="${esc(c.id)}">Delete</button></div>`).join(''):'<p>No classes yet.</p>';
+}
+$('#clist').addEventListener('click',e=>{
+  const ed=e.target.closest('[data-edit]'),del=e.target.closest('[data-del]');
+  if(ed)openClassDlg(ed.dataset.edit);
+  if(del){const id=del.dataset.del;
+    if(del.dataset.sure){delete S.classes[id];write('classes',id,null);
+      for(const k of Object.keys(S.plans))if(S.plans[k].cls===id){delete S.plans[k];write('plans',k,null)}
+      if(S.cur===id)S.cur=null;pickClass();renderManage();render()}
+    else{del.dataset.sure='1';del.textContent='Delete class and its plans?'}}
+});
+$('#tabs').addEventListener('click',e=>{const t=e.target.closest('.tab');if(!t)return;t.id==='addTab'?openClassDlg():setCur(t.dataset.id)});
+$('#classesBtn').onclick=()=>{renderManage();$('#manageDlg').showModal()};
+$('#mAdd').onclick=()=>openClassDlg();
+
+/* ---------- district calendar ---------- */
+function unesc(s){return s.replace(/\\n/gi,' ').replace(/\\([,;\\])/g,'$1').trim()}
+function icsDate(v){const m=v.match(/(\d{4})(\d{2})(\d{2})(?:T(\d{2})(\d{2})(\d{2})(Z)?)?/);if(!m)return null;
+  if(m[4]&&m[7])return new Date(Date.UTC(+m[1],m[2]-1,+m[3],+m[4],+m[5],+m[6]));
+  return new Date(+m[1],m[2]-1,+m[3],+(m[4]||0),+(m[5]||0));}
+function parseICS(text){
+  const lines=text.replace(/\r\n/g,'\n').replace(/\n[ \t]/g,'').split('\n');
+  const out=[];let ev=null,cal='';
+  for(const ln of lines){
+    if(ln==='BEGIN:VEVENT'){ev={};continue}
+    if(ln==='END:VEVENT'){if(ev&&ev.start){const s=ev.start,allDay=ev.allDay;let e=ev.end||s;
+        const sd=new Date(s.getFullYear(),s.getMonth(),s.getDate());let ed=new Date(e.getFullYear(),e.getMonth(),e.getDate());
+        if(allDay&&ev.end)ed.setDate(ed.getDate()-1); if(ed<sd)ed=sd;
+        for(let d=new Date(sd),i=0;d<=ed&&i<60;d.setDate(d.getDate()+1),i++)out.push({date:dkey(d),title:ev.title||'Event'});}
+      ev=null;continue}
+    const i=ln.indexOf(':');if(i<0)continue;const head=ln.slice(0,i),val=ln.slice(i+1),name=head.split(';')[0];
+    if(!ev){if(name==='X-WR-CALNAME')cal=unesc(val);continue}
+    if(name==='SUMMARY')ev.title=unesc(val);
+    else if(name==='DTSTART'){ev.start=icsDate(val);ev.allDay=/VALUE=DATE(?!-)/.test(head)||/^\d{8}$/.test(val)}
+    else if(name==='DTEND')ev.end=icsDate(val);
+  }
+  const seen=new Set();return{name:cal,events:out.filter(e=>{const k=e.date+e.title;if(seen.has(k))return false;seen.add(k);return true}).sort((a,b)=>a.date<b.date?-1:1)};
+}
+function closedRe(){const w=S.closedWords.split(',').map(s=>s.trim()).filter(Boolean).map(s=>s.replace(/[.*+?^${}()|[\]\\]/g,'\\$&'));return w.length?new RegExp(w.join('|'),'i'):null}
+const DAYTYPES=[['','Use district calendar'],['regular','Regular school day'],['half-students','Half Day - Students'],['half-all','Half Day - All'],['delayed','Delayed Opening'],['closed','No School']];
+const typeLabel=t=>(DAYTYPES.find(x=>x[0]===t)||[])[1]||'';
+const typeClass=t=>t==='closed'?'closed':t.startsWith('half')?'half':t==='delayed'?'delayed':'regular';
+function dayClosed(k,re){const t=S.dayTypes[k];return t?t==='closed':eventsOn(k).some(e=>isClosed(e,re))}
+const isClosed=(e,re)=>e.closed===true||(e.closed!==false&&!!re&&re.test(e.title));
+function eventsOn(k){return S.district.events.filter(e=>e.date===k)}
+function saveDistrict(){write('settings','district',{district:S.district,closedWords:S.closedWords})}
+function renderDInfo(){const d=S.district;$('#dInfo').textContent=d.events.length?`${d.name||'District calendar'}: ${d.events.length} event-days imported ${d.imported?'on '+d.imported:''}.`:'No district calendar imported yet.';$('#closedWords').value=S.closedWords}
+$('#districtBtn').onclick=()=>{renderDInfo();$('#districtDlg').showModal()};
+$('#icsFile').onchange=async e=>{const f=e.target.files[0];if(!f)return;
+  try{const r=parseICS(await f.text());if(!r.events.length){$('#dInfo').textContent='No events found in that file.';return}
+    S.district={events:r.events,name:r.name||f.name.replace(/\.ics$/i,''),imported:new Date().toLocaleDateString()};saveDistrict();renderDInfo();render();}
+  catch{$('#dInfo').textContent='That file could not be read as a calendar.'}e.target.value=''};
+/* district PDF import */
+const MON=['jan','feb','mar','apr','may','jun','jul','aug','sep','oct','nov','dec'];
+const monIdx=t=>MON.indexOf(t.slice(0,3).toLowerCase());
+function schoolStart(text){const m=text.match(/\b20(\d\d)\s*[-–\/]\s*(?:20)?(\d\d)\b/);if(m&&+m[2]===+m[1]+1)return 2000+ +m[1];const t=new Date();return t.getMonth()>=6?t.getFullYear():t.getFullYear()-1}
+function heuristicDistrict(text){
+  const sy=schoolStart(text),yr=(m,y)=>y?(y<100?2000+y:y):(m>=6?sy:sy+1),out=[];
+  const MN='(Jan(?:uary)?|Feb(?:ruary)?|Mar(?:ch)?|Apr(?:il)?|May|June?|July?|Aug(?:ust)?|Sept?(?:ember)?|Oct(?:ober)?|Nov(?:ember)?|Dec(?:ember)?)';
+  const A=new RegExp('\\b'+MN+'\\.?\\s+(\\d{1,2})(?:st|nd|rd|th)?(?:\\s*[-–]\\s*(?:'+MN+'\\.?\\s+)?(\\d{1,2}))?(?:,?\\s*(\\d{4}))?','i');
+  const B=/\b(\d{1,2})\/(\d{1,2})(?:\/(\d{2,4}))?(?:\s*[-–]\s*(?:(\d{1,2})\/)?(\d{1,2})(?:\/(\d{2,4}))?)?/;
+  for(const raw of text.split('\n')){const ln=raw.trim();let m,s,e=null;
+    if(m=ln.match(A)){const mo=monIdx(m[1]),y=yr(mo,+m[5]||0);s=new Date(y,mo,+m[2]);if(m[4]){const mo2=m[3]?monIdx(m[3]):mo;e=new Date(yr(mo2,+m[5]||0),mo2,+m[4])}}
+    else if(m=ln.match(B)){const mo=+m[1]-1;if(mo>11||+m[2]>31)continue;s=new Date(yr(mo,+m[3]||0),mo,+m[2]);if(m[5]){const mo2=m[4]?+m[4]-1:mo;e=new Date(yr(mo2,+m[6]||0),mo2,+m[5])}}
+    else continue;
+    const title=ln.replace(m[0],'').replace(/\b(mon|tues?|wed(nes)?|thu(rs)?|fri|sat(ur)?|sun)(day)?\b\.?/gi,'').replace(/^[\s,:;\-–—()]+|[\s,:;\-–—(]+$/g,'').trim();
+    if(!title||title.length<3)continue;if(e&&e<s)e=null;
+    out.push({start:dkey(s),end:dkey(e||s),title:title.slice(0,120)});}
+  return out;
+}
+async function pdfPages(file,max){
+  const lib=window.pdfjsLib;const doc=await lib.getDocument({data:new Uint8Array(await file.arrayBuffer())}).promise,blobs=[];
+  for(let i=1;i<=Math.min(doc.numPages,max);i++){const pg=await doc.getPage(i),vp=pg.getViewport({scale:Math.min(2,1600/pg.getViewport({scale:1}).width)});
+    const c=document.createElement('canvas');c.width=vp.width;c.height=vp.height;await pg.render({canvasContext:c.getContext('2d'),viewport:vp}).promise;
+    blobs.push(await new Promise(r=>c.toBlob(r,'image/jpeg',.85)))}
+  return blobs.filter(Boolean);
+}
+const isoOk=x=>/^\d{4}-\d{2}-\d{2}$/.test(x||'');
+let review=null;
+async function importDistrictPdf(file){
+  const info=$('#dInfo');$('#dReview').hidden=true;info.innerHTML='<span class="spin"></span> Reading '+esc(file.name)+'…';
+  let text='';try{text=await pdfText(file)}catch(e){info.textContent=e.message||'That PDF could not be read.';return}
+  let evs=null,how='',name='';const sample=await within(sampleP,6000);
+  if(sample){info.innerHTML='<span class="spin"></span> Finding holidays, closings and events…';
+    try{let images=[];const lim=await sample.limits().catch(()=>null);
+      if(lim?.images)images=await pdfPages(file,Math.min(lim.images.maxCount||4,6)).catch(()=>[]);
+      const prompt=`Extract every dated item from this US school district calendar (New Jersey). Today is ${TODAY}; infer the school year from the document and give every date its correct year.
+Return ONLY JSON: {"name":"calendar name","events":[{"start":"YYYY-MM-DD","end":"YYYY-MM-DD","title":"short label","closed":true}]}
+- One entry per holiday, break, closing, early dismissal, first or last day, marking period end, PD day and similar. A range such as winter recess is one entry with inclusive start and end.
+- "closed" is true only when students do not attend (holidays, recesses, schools closed, staff-only days); false for early dismissals, half days and other events.
+- Calendars drawn as month grids often mark days with colours or symbols explained in a key: use the key.
+${images.length?'Images of the pages are attached; prefer them for grid layouts.':''}
+DOCUMENT TEXT:
+<<<
+${text.slice(0,40000)}
+>>>`;
+      const v=await sample.json(prompt,images.length?{modelTier:'complex',images}:{modelTier:'complex'});
+      if(v&&Array.isArray(v.events)){evs=v.events.filter(x=>isoOk(x?.start)).map(x=>({start:x.start,end:isoOk(x.end)&&x.end>=x.start?x.end:x.start,title:String(x.title||'District event').slice(0,120),closed:x.closed===true}));how='with Claude';name=String(v.name||'')}}
+    catch(e){}}
+  if(!evs){if(text.replace(/\s/g,'').length<40){info.textContent='This PDF has no readable text (it may be a scanned image), so its dates could not be found.';return}
+    evs=heuristicDistrict(text);how='by matching dates in the text'}
+  if(!evs.length){info.textContent='No dates were found in that PDF. If your district offers an .ics file, try that instead.';return}
+  review={name:name||file.name.replace(/\.pdf$/i,''),events:evs.sort((a,b)=>a.start<b.start?-1:1)};
+  const re=closedRe();for(const e of review.events)if(e.closed===undefined)e.closed=!!re&&re.test(e.title);
+  info.textContent=`Found ${evs.length} items ${how}. Check them, untick anything that isn't a day off, then add them.`;renderReview();
+}
+function renderReview(){
+  const f=k=>parseKey(k).toLocaleDateString(undefined,{month:'short',day:'numeric',year:'numeric'});
+  $('#dReview').hidden=false;
+  $('#dReview').innerHTML=`<div class="rv">${review.events.map((e,i)=>`<div><time>${f(e.start)}${e.end!==e.start?' – '+f(e.end):''}</time><span>${esc(e.title)}</span><label><input type="checkbox" data-c="${i}" ${e.closed?'checked':''}>No school</label><button type="button" class="x" data-x="${i}" aria-label="Remove ${esc(e.title)}">✕</button></div>`).join('')}</div>
+   <div class="row"><button type="button" class="btn pri" id="rvSave">Add ${review.events.length} items to calendar</button><button type="button" class="btn ghost" id="rvCancel">Discard</button></div>`;
+}
+$('#dReview').addEventListener('click',e=>{
+  const x=e.target.closest('[data-x]');if(x){review.events.splice(+x.dataset.x,1);renderReview();return}
+  if(e.target.id==='rvCancel'){review=null;$('#dReview').hidden=true;renderDInfo();return}
+  if(e.target.id==='rvSave'){const out=[];
+    for(const ev of review.events){const d=parseKey(ev.start),end=parseKey(ev.end);for(let i=0;d<=end&&i<60;d.setDate(d.getDate()+1),i++)out.push({date:dkey(d),title:ev.title,closed:!!ev.closed})}
+    S.district={events:out,name:review.name,imported:new Date().toLocaleDateString()};review=null;saveDistrict();$('#dReview').hidden=true;renderDInfo();render();
+    const fut=out.find(x=>x.date>=TODAY);if(fut){const d=parseKey(fut.date);S.y=d.getFullYear();S.m=d.getMonth();render()}}
+});
+$('#dReview').addEventListener('change',e=>{const c=e.target.closest('[data-c]');if(c)review.events[+c.dataset.c].closed=c.checked});
+$('#dPdf').onchange=e=>{const f=e.target.files[0];if(f)importDistrictPdf(f);e.target.value=''};
+$('#closedWords').onchange=e=>{S.closedWords=e.target.value;saveDistrict();render()};
+$('#dClear').onclick=e=>{const b=e.currentTarget;if(!b.dataset.sure){b.dataset.sure=1;b.textContent='Tap again to remove';return}
+  S.district={events:[],name:'',imported:''};saveDistrict();renderDInfo();render();delete b.dataset.sure;b.textContent='Remove district calendar'};
+
+/* ---------- calendar ---------- */
+const MONTHS=['January','February','March','April','May','June','July','August','September','October','November','December'];
+const DOW=['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];
+function render(){
+  pickClass();renderTabs();
+  $('#mtitle').textContent=`${MONTHS[S.m]} ${S.y}`;
+  const cls=S.classes[S.cur];
+  $('#empty').innerHTML=cls?'':`<div class="empty"><div><h3>Add your first class to start planning</h3><p>Each class keeps its own plans. Switch between them with the tabs at the top.</p></div><button class="btn pri" id="emptyAdd">Add a class</button></div>`;
+  const re=closedRe();
+  const first=new Date(S.y,S.m,1),start=new Date(S.y,S.m,1-first.getDay());
+  let h=DOW.map(d=>`<div class="dow" role="columnheader">${d}</div>`).join('');
+  for(let i=0;i<42;i++){
+    const d=new Date(start);d.setDate(start.getDate()+i);
+    if(i===35&&d.getMonth()!==S.m)break;
+    const k=dkey(d),evs=eventsOn(k),closed=dayClosed(k,re),t=S.dayTypes[k]||'',p=cls&&S.plans[`${cls.id}_${k}`];
+    const cl=['day',d.getMonth()!==S.m&&'out',(d.getDay()%6===0)&&'wk',closed&&'closed',t&&t!=='closed'&&typeClass(t),k===TODAY&&'today'].filter(Boolean).join(' ');
+    const label=`${MONTHS[d.getMonth()]} ${d.getDate()}${t?', '+typeLabel(t):closed?', no school':''}${p?', has plan':''}`;
+    h+=`<button class="${cl}" data-k="${k}" aria-label="${esc(label)}" style="--c:${esc(cls?.color||'#2a56b8')}"><span class="n">${d.getDate()}</span>`+
+      (t?`<span class="ev t ${typeClass(t)}">${esc(typeLabel(t))}</span>`:'')+evs.slice(0,t?1:2).map(e=>`<span class="ev" title="${esc(e.title)}">${esc(e.title)}</span>`).join('')+
+      (p&&hasContent(p)?`<span class="pl">${esc(p.title||firstLine(p.objectives)||'Lesson plan')}</span><span class="dot"></span>`:'')+`</button>`;
+  }
+  $('#cal').innerHTML=h;
+}
+const firstLine=s=>(s||'').split('\n').map(x=>x.replace(/^[-•*\d.)\s]+/,'').trim()).find(Boolean)||'';
+const hasContent=p=>p&&(p.title||FIELDS.some(([f])=>(p[f]||'').trim()));
+$('#cal').addEventListener('click',e=>{const d=e.target.closest('.day');if(!d)return;if(!S.classes[S.cur]){openClassDlg();return}(view?openView:openDay)(d.dataset.k)});
+document.addEventListener('click',e=>{if(e.target.id==='emptyAdd')openClassDlg()});
+const shift=n=>{S.m+=n;if(S.m<0){S.m=11;S.y--}if(S.m>11){S.m=0;S.y++}render()};
+$('#prev').onclick=()=>shift(-1);$('#next').onclick=()=>shift(1);
+$('#today').onclick=()=>{const t=new Date();S.y=t.getFullYear();S.m=t.getMonth();render()};
+
+/* ---------- day editor ---------- */
+let saveT=null,undo=null;
+function planFor(k){const id=`${S.cur}_${k}`;return{id,p:S.plans[id]?{...S.plans[id]}:{cls:S.cur,date:k,title:''}}}
+function openDay(k){
+  const cls=S.classes[S.cur];if(!cls)return;
+  const {id,p}=planFor(k);S.open={id,date:k,p,dirty:false};undo=null;
+  const dr=$('#drawer');dr.style.setProperty('--c',cls.color);
+  dr.innerHTML=`<div class="dh"><div class="t" id="dhT"></div>
+    <button class="ib" id="dPrev" aria-label="Previous school day">‹</button><button class="ib" id="dNext" aria-label="Next school day">›</button></div>
+   <div class="db">
+    <div id="dNotes"></div>
+    <label class="f">Lesson title<input type="text" id="f_title" placeholder="e.g. Comparing ratios with tape diagrams"></label>
+    <div class="drop" id="drop">
+      <svg width="40" height="48" viewBox="0 0 40 48" aria-hidden="true"><path d="M4 2h22l10 10v32a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2z" fill="var(--card)" stroke="var(--blue2)" stroke-width="2.5"/><path d="M26 2v10h10" fill="none" stroke="var(--blue2)" stroke-width="2.5"/><rect x="7" y="27" width="26" height="11" rx="2" fill="var(--blue2)"/><text x="20" y="35.5" text-anchor="middle" font-size="8" font-weight="700" fill="#fff" font-family="Inter,sans-serif">PDF</text></svg>
+      <div><b>Fill this plan from a PDF</b><small>Drop a lesson file here or choose one. Each section is pulled out and filled in for you to review.</small><div class="msg" id="pdfMsg"></div></div>
+      <label class="btn sun">Choose PDF<input type="file" id="pdfIn" accept="application/pdf,.pdf" hidden></label>
+    </div>
+    ${FIELDS.map(([f,l,h])=>`<label class="f"><span>${l}${f==='standards'?'<button type="button" class="btn ghost" id="suggest" hidden style="min-height:36px;padding:4px 10px;font-size:13px">Suggest from objectives</button>':''}</span>${h?`<em>${h}</em>`:''}<textarea id="f_${f}" rows="${f==='activities'?6:3}"></textarea>${f==='standards'?'<div class="chips" id="stdChips"></div>':''}</label>`).join('')}
+    <div class="row" style="border-top:1px solid var(--line);padding-top:14px">
+      <input type="date" id="copyTo" aria-label="Copy to date" style="width:auto"><button class="btn" id="copyBtn">Save and copy to date</button>
+      ${S.plans[id]?'<button class="btn ghost danger" id="clearBtn">Delete saved plan</button>':''}
+    </div>
+   </div>
+   <div class="foot" id="foot"></div>`;
+  $('#f_title').value=p.title||'';for(const [f] of FIELDS)$('#f_'+f).value=p[f]||'';
+  const dr0=draft.get(id);if(dr0){restore(dr0,true)}
+  renderChips();refreshDrawerHead();footBar(dr0?'Restored changes you hadn\'t saved yet.':'');
+  $('#scrim').hidden=false;dr.hidden=false;$('#f_title').focus({preventScroll:true});
+  wireDrawer();
+  if(p.pdfName)$('#pdfMsg').textContent=`Last filled from ${p.pdfName}`;
+  sampleP.then(s=>{if(s&&$('#suggest'))$('#suggest').hidden=false});
+}
+function refreshDrawerHead(){
+  if(!S.open)return;const k=S.open.date,d=parseKey(k),cls=S.classes[S.cur];
+  $('#dhT').innerHTML=`<h2>${esc(d.toLocaleDateString(undefined,{weekday:'long',month:'long',day:'numeric'}))}</h2><p>${esc(cls?.name||'')}${cls?.subject?' · '+esc(cls.subject):''}</p>`;
+  const re=closedRe(),evs=eventsOn(k);
+  const t=S.dayTypes[k]||'';
+  $('#dNotes').innerHTML=`<label class="f dtype"><span>Type of day <em>applies to all classes</em></span><select id="dayType">${DAYTYPES.map(([v,l])=>`<option value="${v}" ${v===t?'selected':''}>${l}</option>`).join('')}</select></label>`+
+    (t&&t!=='regular'?`<div class="note ${t==='closed'?'closed':'ev t '+typeClass(t)}" style="margin-top:10px">${esc(typeLabel(t))}</div>`:'')+
+    evs.map(e=>{const c=!t&&isClosed(e,re);return `<div class="note ${c?'closed':'ev'}" style="margin-top:10px">${c?'No school · ':'District: '}${esc(e.title)}</div>`}).join('');
+}
+function renderChips(){const codes=[...new Set(($('#f_standards')?.value||'').match(STD_RE)||[])];$('#stdChips').innerHTML=codes.map(c=>`<span class="chip">${esc(c)}</span>`).join('')}
+function collect(){const p=S.open.p;p.title=$('#f_title').value;for(const [f] of FIELDS)p[f]=$('#f_'+f).value;p.cls=S.cur;p.date=S.open.date;return p}
+function flush(){
+  if(!S.open||!S.open.dirty)return;clearTimeout(saveT);
+  const p=collect(),id=S.open.id;p.updated=new Date().toISOString();
+  if(hasContent(p)){S.plans[id]={...p};write('plans',id,{...p})}else if(S.plans[id]){delete S.plans[id];write('plans',id,null)}
+  S.open.dirty=false;draft.del(id);render();
+}
+const draft={get(id){try{return JSON.parse(localStorage.getItem('lp_draft_'+id)||'null')}catch{return null}},
+  set(id,v){try{localStorage.setItem('lp_draft_'+id,JSON.stringify(v))}catch{}},del(id){try{localStorage.removeItem('lp_draft_'+id)}catch{}}};
+function touch(){if(!S.open)return;S.open.dirty=true;clearTimeout(saveT);const id=S.open.id;saveT=setTimeout(()=>{if(S.open?.id===id&&S.open.dirty)draft.set(id,snap())},400);footBar()}
+function footBar(msg){
+  const f=$('#foot');if(!f||!S.open)return;const d=S.open.dirty;
+  f.innerHTML=`<span class="saved">${esc(msg||(d?'Unsaved changes':(S.plans[S.open.id]?'All changes saved':'New plan')))}</span><div class="row"><button class="btn ghost danger" id="discardBtn">Discard plan</button><button class="btn pri" id="saveBtn">Save plan</button></div>`;
+  $('#saveBtn').onclick=savePlan;$('#discardBtn').onclick=askDiscard;
+}
+function toast(t){let el=$('#toast');if(!el){el=document.createElement('div');el.id='toast';el.setAttribute('role','status');document.body.append(el)}el.textContent=t;el.hidden=false;clearTimeout(el._t);el._t=setTimeout(()=>el.hidden=true,2400)}
+function savePlan(){if(!S.open)return;clearTimeout(saveT);S.open.dirty=true;const had=hasContent(collect());flush();shut();toast(had?'Plan saved':'Empty plan — nothing saved')}
+function discardNow(){clearTimeout(saveT);draft.del(S.open.id);S.open.dirty=false;shut();toast('Changes discarded')}
+function askDiscard(){
+  if(!S.open.dirty){shut();return}
+  const isNew=!S.plans[S.open.id];
+  $('#foot').innerHTML=`<div class="confirm" role="alertdialog" aria-labelledby="cfT"><b id="cfT">Are you sure?</b><span>${isNew?'Everything you\'ve entered for this plan will be deleted.':'Your unsaved changes will be deleted. The last saved version stays.'} This can't be undone.</span></div><div class="row"><button class="btn" id="keepBtn">Keep editing</button><button class="btn dangerfill" id="yesDiscard">Yes, discard</button></div>`;
+  $('#keepBtn').onclick=()=>footBar();$('#yesDiscard').onclick=discardNow;$('#keepBtn').focus();
+}
+function guard(next){
+  if(!S.open||!S.open.dirty||view){next();return}
+  $('#foot').innerHTML=`<div class="confirm" role="alertdialog" aria-labelledby="cfT"><b id="cfT">Save this plan first?</b><span>You have changes that aren't saved yet.</span></div><div class="row"><button class="btn" id="keepBtn">Keep editing</button><button class="btn ghost danger" id="leaveDiscard">Discard</button><button class="btn pri" id="leaveSave">Save plan</button></div>`;
+  $('#keepBtn').onclick=()=>footBar();$('#leaveSave').onclick=()=>{flush();next()};$('#leaveDiscard').onclick=()=>{draft.del(S.open.id);S.open.dirty=false;next()};$('#leaveSave').focus();
+}
+function shut(){S.open=null;$('#drawer').hidden=true;$('#scrim').hidden=true}
+function close(){guard(shut)}
+function stepDay(n){guard(()=>stepTo(n))}
+function stepTo(n){const re=closedRe();let d=parseKey(S.open.date);
+  for(let i=0;i<30;i++){d.setDate(d.getDate()+n);const k=dkey(d);if(d.getDay()%6===0)continue;if(dayClosed(k,re))continue;break}
+  if(d.getMonth()!==S.m||d.getFullYear()!==S.y){S.y=d.getFullYear();S.m=d.getMonth();render()}(view?openView:openDay)(dkey(d))}
+function wireDrawer(){
+  $('#dPrev').onclick=()=>stepDay(-1);$('#dNext').onclick=()=>stepDay(1);
+  const drop=$('#drop');
+  drop.addEventListener('dragover',e=>{e.preventDefault();drop.classList.add('over')});
+  drop.addEventListener('dragleave',()=>drop.classList.remove('over'));
+  drop.addEventListener('drop',e=>{e.preventDefault();drop.classList.remove('over');const f=e.dataTransfer.files[0];if(f)handlePdf(f)});
+  $('#pdfIn').onchange=e=>{const f=e.target.files[0];if(f)handlePdf(f);e.target.value=''};
+  $('#copyBtn').onclick=()=>{const t=$('#copyTo').value;if(!t){$('#copyTo').focus();return}
+    flush();const p=collect(),id=`${S.cur}_${t}`,c={...p,date:t,updated:new Date().toISOString()};
+    S.plans[id]=c;write('plans',id,c);render();footBar(`Saved and copied to ${parseKey(t).toLocaleDateString(undefined,{month:'short',day:'numeric'})}`)};
+  if($('#clearBtn'))$('#clearBtn').onclick=()=>{
+    $('#foot').innerHTML=`<div class="confirm" role="alertdialog" aria-labelledby="cfT"><b id="cfT">Delete this saved plan?</b><span>The whole plan for this day will be removed. This can't be undone.</span></div><div class="row"><button class="btn" id="keepBtn">Keep plan</button><button class="btn dangerfill" id="yesDel">Yes, delete</button></div>`;
+    $('#keepBtn').onclick=()=>footBar();$('#keepBtn').focus();
+    $('#yesDel').onclick=()=>{const id=S.open.id;draft.del(id);delete S.plans[id];write('plans',id,null);S.open.dirty=false;render();shut();toast('Plan deleted')}};
+  $('#suggest').onclick=suggestStandards;
+}
+function snap(){const o={title:$('#f_title').value};for(const [f] of FIELDS)o[f]=$('#f_'+f).value;return o}
+function restore(o,quiet){$('#f_title').value=o.title||'';for(const [f] of FIELDS)$('#f_'+f).value=o[f]||'';if(quiet){S.open.dirty=true;return}renderChips();touch()}
+function showUndo(t){const m=$('#pdfMsg');m.innerHTML=`${esc(t)} <button type="button" class="btn ghost" id="undoBtn" style="min-height:32px;padding:2px 10px;font-size:13px">Undo</button>`;
+  $('#undoBtn').onclick=()=>{if(undo){restore(undo);undo=null;m.textContent='Restored.'}}}
+$('#scrim').onclick=close;
+$('#drawer').addEventListener('change',e=>{if(e.target.id!=='dayType'||!S.open)return;const k=S.open.date,v=e.target.value;
+  if(v)S.dayTypes[k]=v;else delete S.dayTypes[k];write('settings','daytypes',{types:S.dayTypes});render();refreshDrawerHead();$('#dayType').focus();
+  toast(v?`Marked as ${typeLabel(v)}`:'Using the district calendar for this day')});
+$('#drawer').addEventListener('input',e=>{if(S.open&&e.target.matches('textarea,#f_title')){touch();if(e.target.id==='f_standards')renderChips()}});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&S.open&&!document.querySelector('dialog[open]'))close()});
+addEventListener('pagehide',()=>{if(S.open?.dirty&&!view)draft.set(S.open.id,snap())});
+
+/* ---------- PDF extraction ---------- */
+const STD_RE=/\b(?:NJSLS[-\s]?[A-Z]*\s*)?(?:[A-Z]{1,4}\.(?:K|\d{1,2})\.\d{1,2}[A-Za-z]?(?:\.[A-Za-z0-9]+)*|(?:K|\d{1,2})\.[A-Z]{1,4}(?:\.[A-Z])?\.\d{1,2}[a-z]?|\d\.\d\.(?:\d{1,2}|K)\.[A-Za-z]{1,8}\.\d{1,2}|(?:K|\d|MS|HS)-[A-Z]{2,4}\d-\d{1,2}|\d\.\d\.\d{1,2}\.[A-Za-z]+\.?\d*)\b/g;
+const sampleP=Promise.resolve(null); // Claude-powered reading is only available inside Claude; this version matches section headings and dates.
+const within=(p,ms)=>Promise.race([p,new Promise(r=>setTimeout(()=>r(null),ms))]);
+async function pdfText(file){
+  const lib=window.pdfjsLib;if(!lib)throw new Error('The PDF reader did not load. Check your connection and try again.');
+  lib.GlobalWorkerOptions.workerSrc='https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+  const doc=await lib.getDocument({data:new Uint8Array(await file.arrayBuffer())}).promise;let out='';
+  for(let i=1;i<=Math.min(doc.numPages,30);i++){const tc=await(await doc.getPage(i)).getTextContent();
+    let lastY=null;for(const it of tc.items){const y=it.transform?.[5];if(lastY!==null&&Math.abs(y-lastY)>2&&!out.endsWith('\n'))out+='\n';out+=it.str;if(it.hasEOL)out+='\n';lastY=y}out+='\n\n'}
+  return out.replace(/[ \t]+/g,' ').replace(/\n{3,}/g,'\n\n').trim();
+}
+const HEADS={objectives:/^(learning )?(objective|goal|target|swbat|students will be able|i can|essential question|aim\b)/i,
+ standards:/^(nj|njsls|state |common core |content )?standard|^njsls|^ccss/i,
+ materials:/^(material|resource|supplies|equipment|technology|what you.?ll need)/i,
+ activities:/^(activit|procedure|lesson (sequence|procedure|plan)|instruction|do now|warm.?up|anticipatory|direct instruction|guided practice|independent practice|lesson steps|agenda|introduction|closure|mini.?lesson)/i,
+ assessment:/^(assessment|formative|summative|evaluat|exit ticket|check(s)? for understanding|cfu)/i,
+ differentiation:/^(differentiat|modification|accommodation|ell|ml(l)?s?\b|iep|504|scaffold|enrichment|special education|gifted|at.?risk|intervention)/i};
+function heuristic(text){
+  const r={title:'',objectives:'',standards:'',materials:'',activities:'',assessment:'',differentiation:''};let cur=null;
+  for(const raw of text.split('\n')){const ln=raw.trim();if(!ln)continue;
+    let hit=null;if(ln.length<70)for(const f in HEADS)if(HEADS[f].test(ln.replace(/^[\d.)\-•*\s]+/,''))){hit=f;break}
+    if(hit&&(hit===cur||hit==='activities')&&!/^(activit|procedure|lesson (sequence|procedure|plan)|lesson steps|agenda)/i.test(ln)){cur=hit;r[cur]+=(r[cur]?'\n':'')+ln;continue}
+    if(hit){cur=hit;const rest=ln.replace(/^[^:]*:\s*/,'');if(ln.includes(':')&&rest&&rest!==ln)r[cur]+=(r[cur]?'\n':'')+rest;continue}
+    if(cur)r[cur]+=(r[cur]?'\n':'')+ln;else if(!r.title&&ln.length<90&&!/date|name|teacher|grade:/i.test(ln))r.title=ln;}
+  const codes=[...new Set(text.match(STD_RE)||[])];if(codes.length&&!r.standards)r.standards=codes.join('\n');
+  for(const k in r)r[k]=r[k].slice(0,4000);return r;
+}
+async function aiExtract(sample,text,cls){
+  const prompt=`You are helping a New Jersey teacher fill in a daily lesson plan from an uploaded lesson document.
+Class: ${cls.name}${cls.subject?' ('+cls.subject+')':''}.
+Read the document text below and return ONLY a JSON object with these string keys:
+"title" (short lesson title), "objectives", "standards", "materials", "activities", "assessment", "differentiation".
+Rules: use the document's own content, condensed into clear teacher-ready bullet lines (each line starting with "- "). For "standards", list New Jersey Student Learning Standards (NJSLS) codes with a short description, one per line; keep any codes the document gives (Common Core-aligned codes count as NJSLS). If the document names no standard, infer the most likely NJSLS codes and end that line with " (suggested)". For "activities", keep the order and timings. If a section is truly absent, use an empty string. Do not invent materials or assessments not implied by the document.
+DOCUMENT:
+"""${text.slice(0,45000)}"""`;
+  return await sample.json(prompt,{modelTier:'default'});
+}
+async function handlePdf(file){
+  if(!S.open)return;const msg=$('#pdfMsg');
+  if(!/pdf$/i.test(file.type)&&!/\.pdf$/i.test(file.name)){msg.textContent='Please choose a PDF file.';return}
+  msg.innerHTML='<span class="spin"></span> Reading '+esc(file.name)+'…';
+  let text='';try{text=await pdfText(file)}catch(e){msg.textContent=e.message||'That PDF could not be read.';return}
+  if(text.replace(/\s/g,'').length<40){msg.textContent='This PDF has no readable text (it may be a scanned image). Try exporting it again as a text PDF.';return}
+  const cls=S.classes[S.cur];let r=null,how='';
+  const sample=await within(sampleP,6000);
+  if(sample){msg.innerHTML='<span class="spin"></span> Pulling out objectives, standards and activities…';
+    try{const v=await aiExtract(sample,text,cls);if(v&&typeof v==='object'){r={};for(const k of ['title',...FIELDS.map(f=>f[0])]){const x=v[k];r[k]=Array.isArray(x)?x.join('\n'):(x==null?'':String(x))}how='with Claude'}}catch(e){if(e?.code==='not_granted')how='';}}
+  if(!r){r=heuristic(text);how='by matching section headings'}
+  undo=snap();let n=0;
+  if(r.title&&!$('#f_title').value.trim())$('#f_title').value=r.title.slice(0,140);
+  for(const [f] of FIELDS){if((r[f]||'').trim()){$('#f_'+f).value=r[f].trim();n++}}
+  S.open.p.pdfName=file.name;renderChips();touch();
+  showUndo(n?`Filled ${n} of 6 sections from ${file.name} ${how}. Review and edit below.`:`Couldn't find lesson sections in ${file.name}. Paste or type them below.`);
+}
+async function suggestStandards(){
+  const sample=await within(sampleP,6000);if(!sample)return;const b=$('#suggest'),cls=S.classes[S.cur];
+  const obj=$('#f_objectives').value.trim()||$('#f_title').value.trim();if(!obj){$('#f_objectives').focus();return}
+  b.disabled=true;b.innerHTML='<span class="spin"></span>';
+  try{const t=await sample(`List the 1 to 4 best-matching New Jersey Student Learning Standards (NJSLS, current adopted version) for this lesson. Class: ${cls.name} ${cls.subject||''}. Lesson: ${$('#f_title').value}\nObjectives:\n${obj}\n\nReply with only the lines, each "- CODE: short description". No other text.`,{modelTier:'default'});
+    undo=snap();const cur=$('#f_standards').value.trim();$('#f_standards').value=(cur?cur+'\n':'')+t.text.trim();renderChips();touch();showUndo('Standards suggested. Check them against the NJSLS before using.')}
+  catch(e){$('#pdfMsg').textContent=e?.code==='not_granted'?'Suggestions need permission to ask Claude.':'Could not get suggestions right now.'}
+  b.disabled=false;b.textContent='Suggest from objectives';
+}
+
+/* ---------- view mode + export ---------- */
+function fmtText(t){
+  const lines=String(t||'').split('\n').map(l=>l.trim()).filter(Boolean);let h='',list=null;
+  const close=()=>{if(list){h+=`<${list}>`+buf.join('')+`</${list}>`;list=null;buf=[]}};let buf=[];
+  for(const l of lines){const b=l.match(/^[-•*●▪◦]\s*(.*)$/),n=l.match(/^\d+[.)]\s+(.*)$/),kind=b?'ul':n?'ol':null;
+    if(kind){if(list!==kind){close();list=kind}buf.push(`<li>${esc((b||n)[1])}</li>`)}else{close();h+=`<p>${esc(l)}</p>`}}
+  close();return h;
+}
+function planView(p,secs){
+  if(!p||!(p.title||secs.some(([f])=>(p[f]||'').trim())))return '<p class="none">No lesson planned for this day.</p>';
+  return (p.title?`<h3 class="ptitle">${esc(p.title)}</h3>`:'')+secs.map(([f,l],i)=>{const v=(p[f]||'').trim();
+    return `<section class="sec"><h4><b>${i+1}</b>${esc(l)}</h4>${v?fmtText(v):'<p class="none">Not filled in</p>'}</section>`}).join('');
+}
+let view=false;try{view=localStorage.getItem('lp_view')==='1'}catch{}
+function setView(v){if(v&&S.open&&S.open.dirty&&!view){guard(()=>setView(v));return}view=v;try{localStorage.setItem('lp_view',v?'1':'0')}catch{};$('#modeEdit').setAttribute('aria-pressed',!v);$('#modeView').setAttribute('aria-pressed',v);document.body.classList.toggle('viewing',v);if(S.open)(v?openView:openDay)(S.open.date)}
+function openView(k){
+  const cls=S.classes[S.cur];if(!cls)return;const {id,p}=planFor(k);S.open={id,date:k,p,dirty:false};
+  const dr=$('#drawer');dr.style.setProperty('--c',cls.color);
+  dr.innerHTML=`<div class="dh"><div class="t" id="dhT"></div><button class="ib" id="dPrev" aria-label="Previous school day">‹</button><button class="ib" id="dNext" aria-label="Next school day">›</button><button class="ib" id="dClose" aria-label="Close">✕</button></div>
+   <div class="db"><div id="dNotes"></div><div class="pv">${planView(p,FIELDS)}</div>
+   <div class="row" style="border-top:1px solid var(--line);padding-top:14px"><button class="btn" id="toEdit">Edit this plan</button></div></div>`;
+  refreshDrawerHead();$('#scrim').hidden=false;dr.hidden=false;
+  $('#dClose').onclick=close;$('#dPrev').onclick=()=>stepDay(-1);$('#dNext').onclick=()=>stepDay(1);$('#toEdit').onclick=()=>setView(false);$('#dClose').focus();
+}
+$('#modeEdit').onclick=()=>setView(false);$('#modeView').onclick=()=>setView(true);
+function exportHTML(){
+  const cls=S.classes[S.cur],re=closedRe(),pre=`${cls.id}_${S.y}-${pad(S.m+1)}-`;
+  const plans={};for(const [k,p] of Object.entries(S.plans))if(k.startsWith(pre)&&hasContent(p)){const o={title:p.title||''};for(const [f] of FIELDS)o[f]=p[f]||'';plans[p.date]=o}
+  const ym=`${S.y}-${pad(S.m+1)}`,events=S.district.events.filter(e=>e.date.startsWith(ym)).map(e=>({date:e.date,title:e.title,closed:!S.dayTypes[e.date]&&isClosed(e,re)}));
+  for(const [k,t] of Object.entries(S.dayTypes))if(k.startsWith(ym)&&t!=='regular')events.unshift({date:k,title:typeLabel(t),closed:t==='closed',t:typeClass(t)});
+  const data={cls:{name:cls.name,subject:cls.subject||'',color:cls.color},y:S.y,m:S.m,plans,events,fields:FIELDS,made:new Date().toLocaleDateString(undefined,{month:'long',day:'numeric',year:'numeric'})};
+  const title=`${cls.name} · ${MONTHS[S.m]} ${S.y} lesson plans`;
+  const css=`:root{color-scheme:light dark;--bg:light-dark(#fff,#10141d);--ink:light-dark(#18202e,#e8ecf4);--mute:light-dark(#5b6577,#9aa5b8);--line:light-dark(#dfe3ea,#283041);--soft:light-dark(#f3f5f9,#171d29);--card:light-dark(#fff,#141a25);--closed:light-dark(#fff1d6,#33290f);--closedink:light-dark(#8a5a00,#ffd57a);--event:light-dark(#e8eefc,#1c2740);--eventink:light-dark(#1d3f8f,#a9c2ff);--c:${cls.color}}
+*{box-sizing:border-box;min-width:0}body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif}
+header{background:var(--c);color:#fff;padding:22px max(4vw,16px)}h1{margin:0;font-size:clamp(26px,4vw,40px);line-height:1.1}header p{margin:4px 0 0;opacity:.9}
+.wrap{max-width:1240px;margin:0 auto;padding:18px max(4vw,16px) 40px;display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:24px;align-items:start}
+@media(max-width:860px){.wrap{grid-template-columns:minmax(0,1fr)}}
+.cal{border:1px solid var(--line);border-radius:14px;overflow:hidden;background:var(--line);display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:1px}
+.dow{background:var(--soft);padding:6px 8px;font-size:13px;font-weight:600;color:var(--mute)}
+.day{background:var(--card);border:0;min-height:76px;padding:6px;text-align:left;font:inherit;color:inherit;display:flex;flex-direction:column;gap:3px;font-size:12.5px}
+.day.out{background:var(--soft);pointer-events:none}.day.out>*{visibility:hidden}.day.wk,.day.wk.closed{background:light-dark(#fdeaea,#2c191c)}.day.wk .n{color:light-dark(#b4403b,#ff9c95)}.ev.half{color:light-dark(#b54708,#ffb77a);font-weight:700}.ev.delayed{color:light-dark(#6b3fb5,#c9a8ff);font-weight:700}.note.half{background:light-dark(#ffeedd,#3a2614);color:light-dark(#b54708,#ffb77a);font-weight:600}.note.delayed{background:light-dark(#efe7fb,#271d3a);color:light-dark(#6b3fb5,#c9a8ff);font-weight:600}.day.closed{background:var(--closed)}
+.day.has{cursor:pointer}.day.has:hover{outline:2px solid var(--c);outline-offset:-2px}
+.day[aria-pressed=true]{outline:3px solid var(--c);outline-offset:-3px}
+.n{font-weight:700;font-size:15px}.ev{color:var(--eventink);font-size:11.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.closed .ev{color:var(--closedink);font-weight:600}
+.pl{border-left:4px solid var(--c);background:color-mix(in srgb,var(--c) 14%,transparent);border-radius:0 6px 6px 0;padding:2px 5px;font-weight:600;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
+@media(max-width:600px){.day{min-height:52px;align-items:center}.pl,.ev{display:none}.day.has::after{content:"";width:8px;height:8px;border-radius:50%;background:var(--c)}}
+.panel{border:1px solid var(--line);border-radius:14px;background:var(--card);overflow:hidden;scroll-margin-top:12px}
+.ph{background:color-mix(in srgb,var(--c) 14%,var(--card));padding:14px 18px;display:flex;gap:8px;align-items:center}.ph h2{margin:0;font-size:20px;flex:1}
+.ph button{width:40px;height:40px;border-radius:10px;border:1px solid var(--line);background:var(--card);color:inherit;font-size:18px;cursor:pointer}
+.pb{padding:16px 18px}.note{border-radius:10px;padding:8px 12px;font-size:14px;margin-bottom:10px;background:var(--event);color:var(--eventink)}.note.closed{background:var(--closed);color:var(--closedink);font-weight:600}
+.ptitle{margin:0 0 12px;font-size:21px}.sec{border-top:1px solid var(--line);padding:12px 0}.sec h4{margin:0 0 6px;font-size:14px;display:flex;gap:8px;align-items:center}
+.sec h4 b{width:22px;height:22px;border-radius:50%;background:var(--c);color:#fff;font-size:12px;display:grid;place-items:center}.sec p{margin:0 0 4px}.sec ul,.sec ol{margin:0;padding-left:22px}.none{color:var(--mute);font-style:italic}
+.list{max-width:1240px;margin:0 auto;padding:0 max(4vw,16px) 40px}.list h2{font-size:20px}.list button{display:flex;gap:12px;width:100%;text-align:left;border:0;border-top:1px solid var(--line);background:none;color:inherit;font:inherit;padding:10px 4px;cursor:pointer}.list time{color:var(--mute);width:8em;flex:none}
+footer{color:var(--mute);font-size:13px;padding:0 max(4vw,16px) 30px;max-width:1240px;margin:0 auto}
+@media print{.cal,.ph button,.list{display:none}.wrap{display:block}.panel{border:0}}`;
+  const js=`{const D=${JSON.stringify(data).replace(/</g,'\\u003c')};
+const esc=${esc.toString()};const fmtText=${fmtText.toString()};const planView=${planView.toString()};
+const pad=n=>String(n).padStart(2,'0'),key=(d)=>d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate()),$=s=>document.querySelector(s);
+const dates=Object.keys(D.plans).sort();let cur=null;
+function cal(){const f=new Date(D.y,D.m,1),s=new Date(D.y,D.m,1-f.getDay());let h=['Sun','Mon','Tue','Wed','Thu','Fri','Sat'].map(d=>'<div class="dow">'+d+'</div>').join('');
+ for(let i=0;i<42;i++){const d=new Date(s);d.setDate(s.getDate()+i);if(i===35&&d.getMonth()!==D.m)break;const k=key(d),ev=D.events.filter(e=>e.date===k),p=D.plans[k],cl=ev.some(e=>e.closed);
+  h+='<button class="day'+(d.getMonth()!==D.m?' out':'')+(d.getDay()%6===0?' wk':'')+(cl?' closed':'')+(p?' has':'')+'" data-k="'+k+'" aria-pressed="'+(k===cur)+'" aria-label="'+esc(d.toDateString()+(p?', lesson: '+(p.title||'planned'):''))+'"><span class="n">'+d.getDate()+'</span>'+ev.map(e=>'<span class="ev'+(e.t?' '+e.t:'')+'">'+esc(e.title)+'</span>').join('')+(p?'<span class="pl">'+esc(p.title||'Lesson plan')+'</span>':'')+'</button>'}
+ $('#cal').innerHTML=h}
+function show(k,scroll){cur=k;cal();const d=new Date(+k.slice(0,4),+k.slice(5,7)-1,+k.slice(8));const ev=D.events.filter(e=>e.date===k);
+ $('#pdate').textContent=d.toLocaleDateString(undefined,{weekday:'long',month:'long',day:'numeric'});
+ $('#pbody').innerHTML=ev.map(e=>e.t?'<div class="note '+e.t+'">'+esc(e.title)+'</div>':'<div class="note'+(e.closed?' closed':'')+'">'+(e.closed?'No school · ':'District: ')+esc(e.title)+'</div>').join('')+planView(D.plans[k],D.fields);
+ const i=dates.indexOf(k);$('#pp').disabled=i<=0&&!(i<0&&dates.some(x=>x<k));$('#pn').disabled=!dates.some(x=>x>k);
+ if(scroll&&matchMedia('(max-width:860px)').matches)$('#panel').scrollIntoView({behavior:'smooth'})}
+$('#cal').addEventListener('click',e=>{const b=e.target.closest('.day');if(b)show(b.dataset.k,true)});
+$('#pp').onclick=()=>{const p=dates.filter(x=>x<cur).pop();if(p)show(p)};$('#pn').onclick=()=>{const n=dates.find(x=>x>cur);if(n)show(n)};
+$('#list').innerHTML=dates.length?dates.map(k=>'<button data-k="'+k+'"><time>'+esc(new Date(+k.slice(0,4),+k.slice(5,7)-1,+k.slice(8)).toLocaleDateString(undefined,{weekday:'short',month:'short',day:'numeric'}))+'</time><span>'+esc(D.plans[k].title||'Lesson plan')+'</span></button>').join(''):'<p class="none">No lessons planned this month.</p>';
+$('#list').addEventListener('click',e=>{const b=e.target.closest('button');if(b){show(b.dataset.k);$('#panel').scrollIntoView({behavior:'smooth'})}});
+show(dates[0]||key(new Date(D.y,D.m,1)));}`;
+  return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${esc(title)}</title><style>${css}</style></head><body>
+<header><h1>${esc(MONTHS[S.m])} ${S.y} lesson plans</h1><p>${esc(cls.name)}${cls.subject?' · '+esc(cls.subject):''}</p></header>
+<div class="wrap"><div><div class="cal" id="cal"></div><p style="color:var(--mute);font-size:13px">Click any date to see its lesson plan.</p></div>
+<section class="panel" id="panel" aria-live="polite"><div class="ph"><h2 id="pdate"></h2><button id="pp" aria-label="Previous lesson">‹</button><button id="pn" aria-label="Next lesson">›</button></div><div class="pb" id="pbody"></div></section></div>
+<section class="list"><h2>All lessons this month</h2><div id="list"></div></section>
+<footer>Exported ${esc(data.made)} from Lesson planner.</footer>
+<script>${js.replace(/<\/script/gi,'<\\/script')}<\/script></body></html>`;
+}
+const dlP=Promise.resolve({save:async({filename,data})=>{const u=URL.createObjectURL(new Blob([data],{type:'text/html'}));const a=document.createElement('a');a.href=u;a.download=filename;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),4000)}});
+dlP.then(d=>{if(d)$('#exportBtn').hidden=false});
+$('#exportBtn').onclick=async()=>{
+  const cls=S.classes[S.cur];if(!cls){openClassDlg();return}
+  const dl=await dlP;if(!dl)return;const b=$('#exportBtn'),label=b.textContent;
+  const name=`${cls.name} ${MONTHS[S.m]} ${S.y} lesson plans.html`.replace(/[^\p{L}\p{N} ._-]/gu,'').replace(/\s+/g,' ');
+  try{await dl.save({filename:name,data:exportHTML()});b.textContent='Exported'}catch(e){b.textContent=e?.code==='host_unavailable'?'Open in a browser to export':'Export cancelled'}
+  setTimeout(()=>b.textContent=label,2500);
+};
+/* ---------- backup ---------- */
+let pendingRestore=null;
+$('#backupBtn').onclick=()=>{$('#bConfirm').hidden=true;const lb=ls.get('lastBackup','');$('#bMsg').textContent=lb?'Last backup downloaded '+lb+'.':'No backup downloaded yet.';$('#backupDlg').showModal()};
+$('#bDown').onclick=async()=>{const data={app:'lesson-planner',version:1,saved:new Date().toISOString(),classes:S.classes,plans:S.plans,dayTypes:S.dayTypes,district:S.district,closedWords:S.closedWords};
+  const d=new Date(),name=`Lesson planner backup ${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}.json`;
+  await (await dlP).save({filename:name,data:JSON.stringify(data)});ls.set('lastBackup',d.toLocaleString());$('#bMsg').textContent='Downloaded '+name+'.'};
+$('#bFile').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;
+  try{const v=JSON.parse(await f.text());if(v?.app!=='lesson-planner'||typeof v.plans!=='object')throw 0;pendingRestore=v;
+    const nC=Object.keys(v.classes||{}).length,nP=Object.keys(v.plans||{}).length;
+    $('#bConfirm').hidden=false;$('#bConfirm').innerHTML=`<div class="confirm" role="alertdialog"><b>Replace what's on this device?</b><span>This backup from ${esc(new Date(v.saved).toLocaleString())} has ${nC} ${nC===1?'class':'classes'} and ${nP} lesson ${nP===1?'plan':'plans'}. Everything in the planner on this device now will be replaced. This can't be undone.</span></div><div class="row" style="margin-top:8px"><button type="button" class="btn" id="bNo">Cancel</button><button type="button" class="btn dangerfill" id="bYes">Yes, restore</button></div>`;
+    $('#bNo').onclick=()=>{pendingRestore=null;$('#bConfirm').hidden=true};
+    $('#bYes').onclick=()=>{const v=pendingRestore;S.classes=v.classes||{};S.plans=v.plans||{};S.dayTypes=v.dayTypes||{};S.district=v.district||{events:[],name:'',imported:''};S.closedWords=v.closedWords||DEF_CLOSED;
+      saveLocal();S.cur=null;pickClass();render();pendingRestore=null;$('#bConfirm').hidden=true;$('#bMsg').textContent='Restored from backup.'}}
+  catch{$('#bMsg').textContent='That file isn\'t a lesson planner backup.'}};
+/* ---------- boot ---------- */
+const t=new Date();S.y=t.getFullYear();S.m=t.getMonth();
+loadLocal();pickClass();render();setView(view);setStore(Object.keys(S.classes).length?'Saved on this device':'Everything you enter is saved in this browser on this device');
+}
+</script>
+</body>
+</html>
