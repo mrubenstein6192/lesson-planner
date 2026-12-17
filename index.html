@@ -283,6 +283,19 @@ button.rcd{cursor:pointer}button.rcd:hover{outline:2px solid var(--blue2);outlin
 .rcp{border-left:4px solid var(--c);background:color-mix(in srgb,var(--c) 14%,transparent);border-radius:0 6px 6px 0;padding:2px 5px;font-weight:600;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
 .rcc{font-size:11px;font-weight:700;color:var(--blue2)}
 @media(max-width:600px){.rcd{min-height:52px;align-items:center}.rcp,.rcc{display:none}button.rcd::after{content:"";width:8px;height:8px;border-radius:50%;background:var(--blue2)}}
+
+.rcb{display:flex;flex-wrap:wrap;gap:8px}
+.rdr .rb.calm.sm{grid-template-columns:minmax(250px,300px) minmax(0,1fr)}
+@media(max-width:900px){.rdr .rb.calm.sm{grid-template-columns:minmax(0,1fr)}.rcal.sm{max-width:420px;position:static}}
+.rcal.sm{align-self:start}@media(min-width:901px){.rcal.sm{position:sticky;top:0}}
+.rcal.sm .rch{padding:8px 10px;gap:6px}.rcal.sm .rch h3{font-size:16px;text-align:center}
+.rcal.sm .rcb{width:100%}.rcal.sm .rcb .btn{flex:1;min-height:40px;font-size:13px;padding:6px 8px}
+.rcal.sm .rdw{text-align:center;padding:4px 0;font-size:11px}
+.rcal.sm .rcd{min-height:40px;padding:3px;align-items:center;justify-content:center;gap:2px}
+.rcal.sm .rcd .n{font-size:13px}
+.rcal.sm .rcp,.rcal.sm .rcc{display:none}
+.rcal.sm button.rcd::after{content:"";width:7px;height:7px;border-radius:50%;background:var(--blue2)}
+.rday{display:flex;flex-wrap:wrap;gap:6px;margin:-4px 0 12px}.rday .btn{min-height:36px;font-size:13px;border-left:4px solid var(--c)}.rday .btn[aria-pressed=true]{background:color-mix(in srgb,var(--c) 16%,transparent);font-weight:700}
 .acct{display:flex;flex-wrap:wrap;align-items:center;justify-content:flex-end;gap:6px 10px;font-size:14px;color:#cfdaf5}
 .acct span{overflow-wrap:anywhere}
 .acct button{background:none;border:1px solid rgba(255,255,255,.55);color:#fff;border-radius:10px;min-height:40px;padding:4px 14px;font-weight:600;font-size:14px}
@@ -751,8 +764,8 @@ function closeReader(){try{BOSS.rdUnsub?.()}catch{};BOSS.rdUnsub=null;BOSS.rd=nu
 function rdrCal(R,rv,cm,selK,gen){const d0=parseKey(rv.from),y=R.cy??d0.getFullYear(),m=R.cm??d0.getMonth(),first=new Date(y,m,1),start=new Date(y,m,1-first.getDay());
   const by={};for(const p of R.plans||[])(by[p.date]=by[p.date]||[]).push(p);
   const ym=`${y}-${pad(m+1)}`,minM=rv.from.slice(0,7),maxM=rv.to.slice(0,7);
-  let h=`<section class="rcal" aria-label="Calendar"><div class="rch"><button type="button" class="ib" data-rcm="-1" ${ym<=minM?'disabled':''} aria-label="Previous month">‹</button><h3>${MONTHS[m]} ${y}</h3><button type="button" class="ib" data-rcm="1" ${ym>=maxM?'disabled':''} aria-label="Next month">›</button>
-    <button type="button" class="btn ghost" data-rsel="|" aria-pressed="${selK==='|'}">General comments${gen?' ('+gen+')':''}</button></div><div class="rcg">`+DOW.map(d=>`<div class="rdw">${d}</div>`).join('');
+  let h=`<section class="rcal${R.small?' sm':''}" aria-label="Calendar"><div class="rch"><button type="button" class="ib" data-rcm="-1" ${ym<=minM?'disabled':''} aria-label="Previous month">‹</button><h3>${MONTHS[m]} ${y}</h3><button type="button" class="ib" data-rcm="1" ${ym>=maxM?'disabled':''} aria-label="Next month">›</button>
+    <div class="rcb">${R.small?'<button type="button" class="btn" data-rbig="1">Enlarge calendar</button>':''}<button type="button" class="btn ghost" data-rsel="|" aria-pressed="${selK==='|'}">General comments${gen?' ('+gen+')':''}</button></div></div><div class="rcg">`+DOW.map(d=>`<div class="rdw">${d}</div>`).join('');
   for(let i=0;i<42;i++){const d=new Date(start);d.setDate(start.getDate()+i);if(i===35&&d.getMonth()!==m)break;
     const k=dkey(d),ps=by[k]||[],nc=cm.filter(c=>c.date===k).length,on=ps.some(p=>p.cls+'|'+k===selK);
     const cl=['rcd',d.getMonth()!==m&&'out',d.getDay()%6===0&&'wk',(k<rv.from||k>rv.to)&&'nr',on&&'on'].filter(Boolean).join(' ');
@@ -768,18 +781,18 @@ function renderReader(){const R=BOSS.rd,el=$('#rdr');if(!R||!el)return;const rv=
   const sel=items.find(i=>i.k===selK),[scls,sdate]=selK.split('|'),cl=rv.classes?.[scls];
   const thread=cm.filter(c=>(c.cls||'')+'|'+(c.date||'')===selK).map(c=>cmtHTML({...c,rid:rv.id},own)).join('')||`<p>${sel.p?'No comments on this plan yet.':'No general comments yet.'}</p>`;
   const canCal=['month','year'].includes(rv.kind);if(R.mode==null)R.mode=canCal&&ls.get('rdrMode','list')==='cal'?'cal':'list';
-  const useCal=canCal&&R.mode==='cal';
+  const useCal=canCal&&R.mode==='cal';const dayPs=sel.p?(R.plans||[]).filter(p=>p.date===sdate):[];
   if(R.cy==null&&R.plans){const d=parseKey(sel.p?sdate:(R.plans[0]?.date||rv.from));R.cy=d.getFullYear();R.cm=d.getMonth()}
   const lst=el.querySelector('.rl')?.scrollTop||0;
   keepText('rcText',()=>{el.innerHTML=`<header class="pad"${c1?` style="--c:${esc(c1)}"`:''}><div class="rh"><div><h2 id="rdrH">${own?'Preview: what your supervisor sees':esc(rv.ownerName||rv.ownerEmail)+'\u2019s lesson plans'}</h2>
       <p>${esc(clsNames(rv))} · ${esc(rv.label)} · ${own?'Shared with '+esc(rv.bossEmail):'You can read and comment'}</p></div><button type="button" class="btn" id="rdClose">Close</button></div>
       ${rv.note?`<div class="rnote">${esc(rv.note)}</div>`:''}</header>
-    <div class="rb pad${useCal?' calm':''}">${canCal?`<div class="rtool"><div class="seg" role="group" aria-label="How to show the plans"><button type="button" data-rmode="list" aria-pressed="${!useCal}">List</button><button type="button" data-rmode="cal" aria-pressed="${useCal}">Calendar</button></div></div>`:''}
+    <div class="rb pad${useCal?' calm':''}${useCal&&R.small?' sm':''}">${canCal?`<div class="rtool"><div class="seg" role="group" aria-label="How to show the plans"><button type="button" data-rmode="list" aria-pressed="${!useCal}">List</button><button type="button" data-rmode="cal" aria-pressed="${useCal}">Calendar</button></div></div>`:''}
       ${useCal?rdrCal(R,rv,cm,selK,cnt('|')):`<nav class="rl" aria-label="Lesson plans">${items.map(i=>{const n=cnt(i.k),c=i.p&&rv.classes?.[i.p.cls];
         return `<button type="button" data-rsel="${esc(i.k)}" aria-current="${i.k===selK}"><time>${i.p?esc(fmtDay(i.p.date)):'All'}</time><span>${i.p?esc(i.p.title||firstLine(i.p.objectives)||'Lesson plan'):'General comments'}</span><small>${i.p&&cols.length>1?esc(c?.name||'')+' · ':''}${n?n+(n===1?' comment':' comments'):i.p?'':'About all of these plans'}</small></button>`}).join('')}
         ${R.plans&&!R.plans.length?'<p class="none" style="padding:8px">No lesson plans in these dates yet.</p>':''}${R.plans?'':'<p class="none" style="padding:8px">Loading…</p>'}</nav>`}
       <section class="rp" id="rpanel" aria-live="polite"><span class="ro">Comment only</span>
-        ${sel.p?`<h3 style="margin:0">${esc(parseKey(sdate).toLocaleDateString(undefined,{weekday:'long',month:'long',day:'numeric',year:'numeric'}))}</h3><p style="margin:2px 0 12px;color:var(--mute)">${esc(cl?.name||'')}${cl?.subject?' · '+esc(cl.subject):''}</p><div class="pv" style="--c:${esc(cl?.color||'var(--blue2)')}">${planView(sel.p,FIELDS)}</div>`
+        ${sel.p?`<h3 style="margin:0">${esc(parseKey(sdate).toLocaleDateString(undefined,{weekday:'long',month:'long',day:'numeric',year:'numeric'}))}</h3><p style="margin:2px 0 12px;color:var(--mute)">${esc(cl?.name||'')}${cl?.subject?' · '+esc(cl.subject):''}</p>${dayPs.length>1?`<div class="rday" role="group" aria-label="Classes on this day">${dayPs.map(p=>{const c=rv.classes?.[p.cls];return `<button type="button" class="btn ghost" style="--c:${esc(c?.color||'#2a56b8')}" data-rsel="${esc(p.cls+'|'+p.date)}" aria-pressed="${p.cls+'|'+p.date===selK}">${esc(c?.name||'Class')}</button>`}).join('')}</div>`:''}<div class="pv" style="--c:${esc(cl?.color||'var(--blue2)')}">${planView(sel.p,FIELDS)}</div>`
           :`<h3 style="margin:0 0 6px">General comments</h3><p style="margin:0;color:var(--mute)">Comments about ${esc(rv.label)} as a whole.</p>`}
         <div class="cmts"><h4>Comments</h4>${thread}
           <label class="f" style="margin:0"><span class="sr">Your comment</span><textarea id="rcText" rows="3" placeholder="${own?'Reply to your supervisor':'Write a comment for '+esc(rv.ownerName||'the teacher')}"></textarea></label>
@@ -845,8 +858,9 @@ $('#bossBody').addEventListener('click',async e=>{const t=e.target.closest('butt
 document.addEventListener('click',async e=>{const t=e.target.closest('button');if(!t)return;
   if(t.dataset.rdopen)openReader(t.dataset.rdopen);
   else if(t.dataset.rmode&&BOSS.rd){BOSS.rd.mode=t.dataset.rmode;ls.set('rdrMode',t.dataset.rmode);renderReader()}
+  else if(t.dataset.rbig&&BOSS.rd){BOSS.rd.small=false;renderReader();$('.rcal')?.scrollIntoView({block:'nearest',behavior:'smooth'})}
   else if(t.dataset.rcm&&BOSS.rd){const R=BOSS.rd,d=new Date(R.cy,R.cm+ +t.dataset.rcm,1);R.cy=d.getFullYear();R.cm=d.getMonth();renderReader()}
-  else if((e.target.closest('[data-rsel]')||t).dataset.rsel!=null&&BOSS.rd){BOSS.rd.sel=(e.target.closest('[data-rsel]')||t).dataset.rsel;$('#rcText')&&($('#rcText').value='');renderReader();if(matchMedia('(max-width:800px)').matches)$('#rpanel')?.scrollIntoView({behavior:'smooth'})}
+  else if((e.target.closest('[data-rsel]')||t).dataset.rsel!=null&&BOSS.rd){if(BOSS.rd.mode==='cal'&&t.closest('.rcal'))BOSS.rd.small=true;BOSS.rd.sel=(e.target.closest('[data-rsel]')||t).dataset.rsel;$('#rcText')&&($('#rcText').value='');renderReader();if(matchMedia('(max-width:800px)').matches)$('#rpanel')?.scrollIntoView({behavior:'smooth'})}
   else if(t.id==='rdClose')closeReader();
   else if(t.id==='rcPost'&&BOSS.rd){const [c,d]=(BOSS.rd.sel||'|').split('|');t.disabled=true;if(await postComment(BOSS.rd.id,c,d,$('#rcText').value)){$('#rcText').value='';toast('Comment posted')}t.disabled=false}
   else if(t.id==='bcPost'&&S.open){t.disabled=true;if(await postComment(t.dataset.rid,S.cur,S.open.date,$('#bcText').value)){$('#bcText').value='';toast('Posted')}t.disabled=false}
