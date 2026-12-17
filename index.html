@@ -140,6 +140,21 @@ body.viewing .day .pl{cursor:pointer}
 .foot .row{margin-left:auto}
 .confirm{display:flex;flex-direction:column;gap:2px;font-size:14px;flex:1 1 220px}.confirm b{font-size:16px;color:var(--danger)}
 .btn.dangerfill{background:var(--danger);border-color:var(--danger);color:#fff}
+fieldset.after{border:1px solid var(--line);border-radius:14px;padding:12px 14px 14px;margin:0;display:flex;flex-direction:column;gap:12px}
+fieldset.after legend{font-weight:700;font-size:14px;padding:0 6px}
+.stat{display:flex;flex-wrap:wrap;gap:8px}
+.stat label{position:relative}.stat input{position:absolute;opacity:0}
+.stat span{display:inline-flex;align-items:center;gap:6px;min-height:40px;padding:6px 14px;border:1px solid var(--line);border-radius:999px;font-weight:600;font-size:14px;cursor:pointer;background:var(--card)}
+.stat input:checked+span{border-color:var(--ink);box-shadow:0 0 0 1px var(--ink) inset}
+.stat input:focus-visible+span{outline:3px solid var(--sun);outline-offset:2px}
+.st{font-style:normal;font-weight:800;margin-right:4px}
+.st.taught{color:light-dark(#1f7a3a,#7ddc98)}.st.partial{color:light-dark(#b54708,#ffb77a)}.st.reteach{color:light-dark(#b42318,#ff8a80)}
+.stat .st{margin:0}
+.nag{max-width:1240px;margin:0 auto 14px;border-radius:14px;padding:12px 16px;background:light-dark(#fff4d6,#33290f);color:light-dark(#5c3d00,#ffe2a3);display:flex;flex-wrap:wrap;gap:10px 16px;align-items:center;justify-content:space-between;font-size:15px}
+.nag b{display:block}
+.nag .row .btn{min-height:40px}
+.shiftopt{display:flex;align-items:center;gap:8px;font-size:14px;margin-top:6px}.shiftopt input{width:20px;height:20px}
+#toast button{margin-left:10px;background:none;border:0;color:var(--sun);font-weight:800;text-decoration:underline;cursor:pointer;font-size:inherit}
 #toast{position:fixed;left:50%;transform:translateX(-50%);top:calc(20px + env(safe-area-inset-top,0px));background:var(--ink);color:var(--bg);padding:10px 18px;border-radius:999px;font-weight:600;z-index:40;box-shadow:0 8px 24px rgba(0,0,0,.25)}
 #dReview{display:flex;flex-direction:column;gap:10px}
 .rv{max-height:min(46vh,420px);overflow:auto;border:1px solid var(--line);border-radius:12px}
@@ -209,11 +224,13 @@ body{margin:0}
       <span><b style="background:var(--del)"></b>Delayed opening</span>
       <span><b style="background:var(--wk)"></b>Weekend</span>
       <span><b style="background:var(--event)"></b>District event</span>
+      <span><i class="st taught">✓</i>Taught</span><span><i class="st partial">½</i>Partly taught</span><span><i class="st reteach">↻</i>Needs reteach</span>
       <span><b style="background:var(--sun)"></b>Today</span>
     </div>
     <span id="store"></span>
   </div>
   <div id="empty"></div>
+  <div id="nag"></div>
   <div class="cal" id="cal" role="grid" aria-label="Month calendar"></div>
 </main>
 
@@ -472,7 +489,7 @@ $('#dClear').onclick=e=>{const b=e.currentTarget;if(!b.dataset.sure){b.dataset.s
 /* ---------- calendar ---------- */
 const MONTHS=['January','February','March','April','May','June','July','August','September','October','November','December'];
 const DOW=['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];
-function render(){
+function render(){checkBackup&&setTimeout(checkBackup,0);
   pickClass();renderTabs();
   $('#mtitle').textContent=`${MONTHS[S.m]} ${S.y}`;
   const cls=S.classes[S.cur];
@@ -485,15 +502,16 @@ function render(){
     if(i===35&&d.getMonth()!==S.m)break;
     const k=dkey(d),evs=eventsOn(k),closed=dayClosed(k,re),t=S.dayTypes[k]||'',p=cls&&S.plans[`${cls.id}_${k}`];
     const cl=['day',d.getMonth()!==S.m&&'out',(d.getDay()%6===0)&&'wk',closed&&'closed',t&&t!=='closed'&&typeClass(t),k===TODAY&&'today'].filter(Boolean).join(' ');
-    const label=`${MONTHS[d.getMonth()]} ${d.getDate()}${t?', '+typeLabel(t):closed?', no school':''}${p?', has plan':''}`;
+    const label=`${MONTHS[d.getMonth()]} ${d.getDate()}${t?', '+typeLabel(t):closed?', no school':''}${p?', has plan':''}${p&&STATUS[p.status]?', '+STATUS[p.status][0]:''}`;
     h+=`<button class="${cl}" data-k="${k}" aria-label="${esc(label)}" style="--c:${esc(cls?.color||'#2a56b8')}"><span class="n">${d.getDate()}</span>`+
       (t?`<span class="ev t ${typeClass(t)}">${esc(typeLabel(t))}</span>`:'')+evs.slice(0,t?1:2).map(e=>`<span class="ev" title="${esc(e.title)}">${esc(e.title)}</span>`).join('')+
-      (p&&hasContent(p)?`<span class="pl">${esc(p.title||firstLine(p.objectives)||'Lesson plan')}</span><span class="dot"></span>`:'')+`</button>`;
+      (p&&hasContent(p)?`<span class="pl">${STATUS[p.status]?`<i class="st ${p.status}" aria-hidden="true">${STATUS[p.status][1]}</i>`:''}${esc(p.title||firstLine(p.objectives)||'Lesson plan')}</span><span class="dot"></span>`:'')+`</button>`;
   }
   $('#cal').innerHTML=h;
 }
 const firstLine=s=>(s||'').split('\n').map(x=>x.replace(/^[-•*\d.)\s]+/,'').trim()).find(Boolean)||'';
-const hasContent=p=>p&&(p.title||FIELDS.some(([f])=>(p[f]||'').trim()));
+const hasContent=p=>p&&(p.title||p.status||(p.reflection||'').trim()||FIELDS.some(([f])=>(p[f]||'').trim()));
+const STATUS={taught:['Taught','✓'],partial:['Partly taught','½'],reteach:['Needs reteach','↻']};
 $('#cal').addEventListener('click',e=>{const d=e.target.closest('.day');if(!d)return;if(!S.classes[S.cur]){openClassDlg();return}(view?openView:openDay)(d.dataset.k)});
 document.addEventListener('click',e=>{if(e.target.id==='emptyAdd')openClassDlg()});
 const shift=n=>{S.m+=n;if(S.m<0){S.m=11;S.y--}if(S.m>11){S.m=0;S.y++}render()};
@@ -518,13 +536,21 @@ function openDay(k){
       <label class="btn sun">Choose PDF<input type="file" id="pdfIn" accept="application/pdf,.pdf" hidden></label>
     </div>
     ${FIELDS.map(([f,l,h])=>`<label class="f"><span>${l}${f==='standards'?'<button type="button" class="btn ghost" id="suggest" hidden style="min-height:36px;padding:4px 10px;font-size:13px">Suggest from objectives</button>':''}${f==='differentiation'?'<button type="button" class="btn ghost" id="diffBtn" style="min-height:36px;padding:4px 12px;font-size:13px;border-color:var(--blue2);color:var(--blue2)">✦ Suggest ideas</button>':''}</span>${h?`<em>${h}</em>`:''}<textarea id="f_${f}" rows="${f==='activities'?6:3}"></textarea>${f==='standards'?'<div class="chips" id="stdChips"></div>':''}</label>`).join('')}
+    <fieldset class="after"><legend>After teaching</legend>
+      <div class="stat" role="radiogroup" aria-label="How did the lesson go?">
+        <label><input type="radio" name="st" value=""><span>Not yet</span></label>
+        ${Object.entries(STATUS).map(([v,[l,ic]])=>`<label><input type="radio" name="st" value="${v}"><span><i class="st ${v}">${ic}</i>${l}</span></label>`).join('')}
+      </div>
+      <label class="f">Reflection notes <em>What worked, what to change, what carries over to tomorrow</em><textarea id="f_reflection" rows="3"></textarea></label>
+    </fieldset>
     <div class="row" style="border-top:1px solid var(--line);padding-top:14px">
+      <button class="btn" id="shiftBtn">Shift plans forward…</button>
       <input type="date" id="copyTo" aria-label="Copy to date" style="width:auto"><button class="btn" id="copyBtn">Save and copy to date</button>
       ${S.plans[id]?'<button class="btn ghost danger" id="clearBtn">Delete saved plan</button>':''}
     </div>
    </div>
    <div class="foot" id="foot"></div>`;
-  $('#f_title').value=p.title||'';for(const [f] of FIELDS)$('#f_'+f).value=p[f]||'';
+  $('#f_title').value=p.title||'';for(const [f] of FIELDS)$('#f_'+f).value=p[f]||'';setStatusUI(p.status||'');$('#f_reflection').value=p.reflection||'';
   const dr0=draft.get(id);if(dr0){restore(dr0,true)}
   renderChips();refreshDrawerHead();footBar(dr0?'Restored changes you hadn\'t saved yet.':'');
   $('#scrim').hidden=false;dr.hidden=false;$('#f_title').focus({preventScroll:true});
@@ -542,7 +568,9 @@ function refreshDrawerHead(){
     evs.map(e=>{const c=!t&&isClosed(e,re);return `<div class="note ${c?'closed':'ev'}" style="margin-top:10px">${c?'No school · ':'District: '}${esc(e.title)}</div>`}).join('');
 }
 function renderChips(){const codes=[...new Set(($('#f_standards')?.value||'').match(STD_RE)||[])];$('#stdChips').innerHTML=codes.map(c=>`<span class="chip">${esc(c)}</span>`).join('')}
-function collect(){const p=S.open.p;p.title=$('#f_title').value;for(const [f] of FIELDS)p[f]=$('#f_'+f).value;p.cls=S.cur;p.date=S.open.date;return p}
+function setStatusUI(v){document.querySelectorAll('[name=st]').forEach(i=>i.checked=i.value===v)}
+function getStatusUI(){return (document.querySelector('[name=st]:checked')||{}).value||''}
+function collect(){const p=S.open.p;p.title=$('#f_title').value;for(const [f] of FIELDS)p[f]=$('#f_'+f).value;p.status=getStatusUI();p.reflection=$('#f_reflection').value;p.cls=S.cur;p.date=S.open.date;return p}
 function flush(){
   if(!S.open||!S.open.dirty)return;clearTimeout(saveT);
   const p=collect(),id=S.open.id;p.updated=new Date().toISOString();
@@ -557,7 +585,9 @@ function footBar(msg){
   f.innerHTML=`<span class="saved">${esc(msg||(d?'Unsaved changes':(S.plans[S.open.id]?'All changes saved':'New plan')))}</span><div class="row"><button class="btn ghost danger" id="discardBtn">Discard plan</button><button class="btn pri" id="saveBtn">Save plan</button></div>`;
   $('#saveBtn').onclick=savePlan;$('#discardBtn').onclick=askDiscard;
 }
-function toast(t){let el=$('#toast');if(!el){el=document.createElement('div');el.id='toast';el.setAttribute('role','status');document.body.append(el)}el.textContent=t;el.hidden=false;clearTimeout(el._t);el._t=setTimeout(()=>el.hidden=true,2400)}
+function toast(t,act){let el=$('#toast');if(!el){el=document.createElement('div');el.id='toast';el.setAttribute('role','status');document.body.append(el)}
+  el.textContent=t;if(act){const b=document.createElement('button');b.type='button';b.textContent=act.label;b.onclick=()=>{el.hidden=true;act.fn()};el.append(b)}
+  el.hidden=false;clearTimeout(el._t);el._t=setTimeout(()=>el.hidden=true,act?9000:2400)}
 function savePlan(){if(!S.open)return;clearTimeout(saveT);S.open.dirty=true;const had=hasContent(collect());flush();shut();toast(had?'Plan saved':'Empty plan — nothing saved')}
 function discardNow(){clearTimeout(saveT);draft.del(S.open.id);S.open.dirty=false;shut();toast('Changes discarded')}
 function askDiscard(){
@@ -585,7 +615,7 @@ function wireDrawer(){
   drop.addEventListener('drop',e=>{e.preventDefault();drop.classList.remove('over');const f=e.dataTransfer.files[0];if(f)handlePdf(f)});
   $('#pdfIn').onchange=e=>{const f=e.target.files[0];if(f)handlePdf(f);e.target.value=''};
   $('#copyBtn').onclick=()=>{const t=$('#copyTo').value;if(!t){$('#copyTo').focus();return}
-    flush();const p=collect(),id=`${S.cur}_${t}`,c={...p,date:t,updated:new Date().toISOString()};
+    flush();const p=collect(),id=`${S.cur}_${t}`,c={...p,date:t,status:'',reflection:'',updated:new Date().toISOString()};
     S.plans[id]=c;write('plans',id,c);render();footBar(`Saved and copied to ${parseKey(t).toLocaleDateString(undefined,{month:'short',day:'numeric'})}`)};
   if($('#clearBtn'))$('#clearBtn').onclick=()=>{
     $('#foot').innerHTML=`<div class="confirm" role="alertdialog" aria-labelledby="cfT"><b id="cfT">Delete this saved plan?</b><span>The whole plan for this day will be removed. This can't be undone.</span></div><div class="row"><button class="btn" id="keepBtn">Keep plan</button><button class="btn dangerfill" id="yesDel">Yes, delete</button></div>`;
@@ -593,9 +623,33 @@ function wireDrawer(){
     $('#yesDel').onclick=()=>{const id=S.open.id;draft.del(id);delete S.plans[id];write('plans',id,null);S.open.dirty=false;render();shut();toast('Plan deleted')}};
   $('#suggest').onclick=suggestStandards;
   $('#diffBtn').onclick=()=>suggestDiff(false);
+  document.querySelectorAll('[name=st]').forEach(i=>i.onchange=touch);
+  $('#shiftBtn').onclick=()=>guard(()=>{if(S.open)askShift()});
 }
-function snap(){const o={title:$('#f_title').value};for(const [f] of FIELDS)o[f]=$('#f_'+f).value;return o}
-function restore(o,quiet){$('#f_title').value=o.title||'';for(const [f] of FIELDS)$('#f_'+f).value=o[f]||'';if(quiet){S.open.dirty=true;return}renderChips();touch()}
+/* ---------- shift plans forward (snow days) ---------- */
+function nextSchool(k,re){const d=parseKey(k);for(let i=0;i<60;i++){d.setDate(d.getDate()+1);const n=dkey(d);if(d.getDay()%6===0)continue;if(dayClosed(n,re))continue;return n}return dkey(d)}
+function fmtDay(k){return parseKey(k).toLocaleDateString(undefined,{weekday:'short',month:'short',day:'numeric'})}
+function askShift(){
+  const k=S.open.date,cls=S.classes[S.cur],mine=Object.values(S.plans).filter(p=>p.cls===S.cur&&p.date>=k).length,all=Object.values(S.plans).filter(p=>p.date>=k).length;
+  $('#foot').innerHTML=`<div class="confirm" role="alertdialog" aria-labelledby="cfT"><b id="cfT" style="color:var(--ink)">Shift plans forward from ${esc(fmtDay(k))}?</b><span>Each plan from this day on moves to the next school day, skipping weekends and days off. Use this for a snow day or other unexpected closing.</span>
+    <label class="shiftopt"><input type="checkbox" id="shiftClose" checked>Also mark ${esc(fmtDay(k))} as No School (all classes)</label></div>
+    <div class="row"><button class="btn" id="keepBtn">Cancel</button><button class="btn" id="shiftMine">${esc(cls.name)} only (${mine})</button><button class="btn pri" id="shiftAll">All classes (${all})</button></div>`;
+  $('#keepBtn').onclick=()=>footBar();$('#shiftAll').focus();
+  $('#shiftMine').onclick=()=>doShift('mine');$('#shiftAll').onclick=()=>doShift('all');
+}
+function doShift(scope){
+  const k=S.open.date,mark=$('#shiftClose').checked,before={plans:{...S.plans},dayTypes:{...S.dayTypes}};
+  if(mark)S.dayTypes[k]='closed';
+  const re=closedRe(),classes=scope==='all'?Object.keys(S.classes):[S.cur];let moved=0;
+  for(const c of classes){
+    const items=Object.values(S.plans).filter(p=>p.cls===c&&p.date>=k).sort((a,b)=>a.date<b.date?1:-1);
+    for(const p of items){const nk=nextSchool(p.date,re);delete S.plans[`${c}_${p.date}`];S.plans[`${c}_${nk}`]={...p,date:nk};moved++}
+  }
+  saveLocal();shut();render();
+  toast(moved?`Moved ${moved} plan${moved===1?'':'s'} forward one school day.`:`No plans to move.${mark?' Day marked No School.':''}`,{label:'Undo',fn:()=>{S.plans=before.plans;S.dayTypes=before.dayTypes;saveLocal();render();toast('Shift undone')}});
+}
+function snap(){const o={title:$('#f_title').value,status:getStatusUI(),reflection:$('#f_reflection').value};for(const [f] of FIELDS)o[f]=$('#f_'+f).value;return o}
+function restore(o,quiet){$('#f_title').value=o.title||'';for(const [f] of FIELDS)$('#f_'+f).value=o[f]||'';if('status' in o)setStatusUI(o.status||'');if('reflection' in o)$('#f_reflection').value=o.reflection||'';if(quiet){S.open.dirty=true;return}renderChips();touch()}
 function showUndo(t){const m=$('#pdfMsg');m.innerHTML=`${esc(t)} <button type="button" class="btn ghost" id="undoBtn" style="min-height:32px;padding:2px 10px;font-size:13px">Undo</button>`;
   $('#undoBtn').onclick=()=>{if(undo){restore(undo);undo=null;m.textContent='Restored.'}}}
 $('#scrim').onclick=close;
@@ -750,9 +804,11 @@ function fmtText(t){
   close();return h;
 }
 function planView(p,secs){
-  if(!p||!(p.title||secs.some(([f])=>(p[f]||'').trim())))return '<p class="none">No lesson planned for this day.</p>';
+  const SL={taught:'✓ Taught',partial:'½ Partly taught',reteach:'↻ Needs reteach'};
+  if(!p||!(p.title||p.status||(p.reflection||'').trim()||secs.some(([f])=>(p[f]||'').trim())))return '<p class="none">No lesson planned for this day.</p>';
+  const after=(p.status||(p.reflection||'').trim())?`<section class="sec"><h4><b>✎</b>After teaching</h4>${p.status?`<p><strong class="st ${p.status}">${SL[p.status]||''}</strong></p>`:''}${(p.reflection||'').trim()?fmtText(p.reflection):''}</section>`:'';
   return (p.title?`<h3 class="ptitle">${esc(p.title)}</h3>`:'')+secs.map(([f,l],i)=>{const v=(p[f]||'').trim();
-    return `<section class="sec"><h4><b>${i+1}</b>${esc(l)}</h4>${v?fmtText(v):'<p class="none">Not filled in</p>'}</section>`}).join('');
+    return `<section class="sec"><h4><b>${i+1}</b>${esc(l)}</h4>${v?fmtText(v):'<p class="none">Not filled in</p>'}</section>`}).join('')+after;
 }
 let view=false;try{view=localStorage.getItem('lp_view')==='1'}catch{}
 function setView(v){if(v&&S.open&&S.open.dirty&&!view){guard(()=>setView(v));return}view=v;try{localStorage.setItem('lp_view',v?'1':'0')}catch{};$('#modeEdit').setAttribute('aria-pressed',!v);$('#modeView').setAttribute('aria-pressed',v);document.body.classList.toggle('viewing',v);if(S.open)(v?openView:openDay)(S.open.date)}
@@ -768,7 +824,7 @@ function openView(k){
 $('#modeEdit').onclick=()=>setView(false);$('#modeView').onclick=()=>setView(true);
 function exportHTML(){
   const cls=S.classes[S.cur],re=closedRe(),pre=`${cls.id}_${S.y}-${pad(S.m+1)}-`;
-  const plans={};for(const [k,p] of Object.entries(S.plans))if(k.startsWith(pre)&&hasContent(p)){const o={title:p.title||''};for(const [f] of FIELDS)o[f]=p[f]||'';plans[p.date]=o}
+  const plans={};for(const [k,p] of Object.entries(S.plans))if(k.startsWith(pre)&&hasContent(p)){const o={title:p.title||'',status:p.status||'',reflection:p.reflection||''};for(const [f] of FIELDS)o[f]=p[f]||'';plans[p.date]=o}
   const ym=`${S.y}-${pad(S.m+1)}`,events=S.district.events.filter(e=>e.date.startsWith(ym)).map(e=>({date:e.date,title:e.title,closed:!S.dayTypes[e.date]&&isClosed(e,re)}));
   for(const [k,t] of Object.entries(S.dayTypes))if(k.startsWith(ym)&&t!=='regular')events.unshift({date:k,title:typeLabel(t),closed:t==='closed',t:typeClass(t)});
   const data={cls:{name:cls.name,subject:cls.subject||'',color:cls.color},y:S.y,m:S.m,plans,events,fields:FIELDS,made:new Date().toLocaleDateString(undefined,{month:'long',day:'numeric',year:'numeric'})};
@@ -791,7 +847,7 @@ header{background:var(--c);color:#fff;padding:22px max(4vw,16px)}h1{margin:0;fon
 .ph{background:color-mix(in srgb,var(--c) 14%,var(--card));padding:14px 18px;display:flex;gap:8px;align-items:center}.ph h2{margin:0;font-size:20px;flex:1}
 .ph button{width:40px;height:40px;border-radius:10px;border:1px solid var(--line);background:var(--card);color:inherit;font-size:18px;cursor:pointer}
 .pb{padding:16px 18px}.note{border-radius:10px;padding:8px 12px;font-size:14px;margin-bottom:10px;background:var(--event);color:var(--eventink)}.note.closed{background:var(--closed);color:var(--closedink);font-weight:600}
-.ptitle{margin:0 0 12px;font-size:21px}.sec{border-top:1px solid var(--line);padding:12px 0}.sec h4{margin:0 0 6px;font-size:14px;display:flex;gap:8px;align-items:center}
+.ptitle{margin:0 0 12px;font-size:21px}.st.taught{color:light-dark(#1f7a3a,#7ddc98)}.st.partial{color:light-dark(#b54708,#ffb77a)}.st.reteach{color:light-dark(#b42318,#ff8a80)}.sec{border-top:1px solid var(--line);padding:12px 0}.sec h4{margin:0 0 6px;font-size:14px;display:flex;gap:8px;align-items:center}
 .sec h4 b{width:22px;height:22px;border-radius:50%;background:var(--c);color:#fff;font-size:12px;display:grid;place-items:center}.sec p{margin:0 0 4px}.sec ul,.sec ol{margin:0;padding-left:22px}.none{color:var(--mute);font-style:italic}
 .list{max-width:1240px;margin:0 auto;padding:0 max(4vw,16px) 40px}.list h2{font-size:20px}.list button{display:flex;gap:12px;width:100%;text-align:left;border:0;border-top:1px solid var(--line);background:none;color:inherit;font:inherit;padding:10px 4px;cursor:pointer}.list time{color:var(--mute);width:8em;flex:none}
 footer{color:var(--mute);font-size:13px;padding:0 max(4vw,16px) 30px;max-width:1240px;margin:0 auto}
@@ -836,7 +892,7 @@ let pendingRestore=null;
 $('#backupBtn').onclick=()=>{$('#bConfirm').hidden=true;const lb=ls.get('lastBackup','');$('#bMsg').textContent=lb?'Last backup downloaded '+lb+'.':'No backup downloaded yet.';$('#backupDlg').showModal()};
 $('#bDown').onclick=async()=>{const data={app:'lesson-planner',version:1,saved:new Date().toISOString(),classes:S.classes,plans:S.plans,dayTypes:S.dayTypes,district:S.district,closedWords:S.closedWords,name:S.name||''};
   const d=new Date(),name=`Lesson planner backup ${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}.json`;
-  await (await dlP).save({filename:name,data:JSON.stringify(data)});ls.set('lastBackup',d.toLocaleString());$('#bMsg').textContent='Downloaded '+name+'.'};
+  await (await dlP).save({filename:name,data:JSON.stringify(data)});ls.set('lastBackup',d.toLocaleString());ls.set('lastBackupAt',Date.now());checkBackup();$('#bMsg').textContent='Downloaded '+name+'.'};
 $('#bFile').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;
   try{const v=JSON.parse(await f.text());if(v?.app!=='lesson-planner'||typeof v.plans!=='object')throw 0;pendingRestore=v;
     const nC=Object.keys(v.classes||{}).length,nP=Object.keys(v.plans||{}).length;
@@ -845,6 +901,17 @@ $('#bFile').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f
     $('#bYes').onclick=()=>{const v=pendingRestore;S.classes=v.classes||{};S.plans=v.plans||{};S.dayTypes=v.dayTypes||{};S.district=v.district||{events:[],name:'',imported:''};S.closedWords=v.closedWords||DEF_CLOSED;if(typeof v.name==='string'){S.name=v.name;ls.set('name',S.name);renderName()}
       saveLocal();S.cur=null;pickClass();render();pendingRestore=null;$('#bConfirm').hidden=true;$('#bMsg').textContent='Restored from backup.'}}
   catch{$('#bMsg').textContent='That file isn\'t a lesson planner backup.'}};
+/* ---------- backup reminder ---------- */
+function checkBackup(){
+  const el=$('#nag');if(!el)return;const n=Object.keys(S.plans).length;
+  if(!n){el.innerHTML='';return}
+  if(!ls.get('firstUseAt',0))ls.set('firstUseAt',Date.now());
+  const now=Date.now(),last=ls.get('lastBackupAt',0),ref=last||ls.get('firstUseAt',now),days=Math.floor((now-ref)/864e5);
+  if(days<7||now<ls.get('backupSnooze',0)){el.innerHTML='';return}
+  el.innerHTML=`<div class="nag" role="status"><div><b>${last?`It's been ${days} days since your last backup.`:`You haven't downloaded a backup yet.`}</b>Your ${n} plan${n===1?' is':'s are'} saved only in this browser. A backup keeps them safe if browser data is cleared.</div><div class="row"><button class="btn ghost" id="nagLater">Remind me in 3 days</button><button class="btn pri" id="nagNow">Download backup</button></div></div>`;
+  $('#nagNow').onclick=()=>$('#bDown').onclick();
+  $('#nagLater').onclick=()=>{ls.set('backupSnooze',Date.now()+3*864e5);el.innerHTML=''};
+}
 /* ---------- boot ---------- */
 const t=new Date();S.y=t.getFullYear();S.m=t.getMonth();
 /* ---------- theme ---------- */
