@@ -109,7 +109,7 @@ main{padding-bottom:48px}
 label.f{display:flex;flex-direction:column;gap:6px;font-weight:600;font-size:14px}
 label.f span{display:flex;justify-content:space-between;gap:8px;align-items:center}
 label.f em{font-style:normal;font-weight:400;color:var(--mute);font-size:13px}
-input[type=text],input[type=date],select,textarea{width:100%;border:1px solid var(--line);background:var(--card);border-radius:10px;padding:10px 12px;font-size:16px;font-weight:400}
+input[type=text],input[type=email],input[type=date],select,textarea{width:100%;border:1px solid var(--line);background:var(--card);border-radius:10px;padding:10px 12px;font-size:16px;font-weight:400}
 textarea{min-height:88px;resize:vertical;line-height:1.45}
 .drop{border:2px dashed var(--blue2);border-radius:14px;padding:16px;display:flex;gap:14px;align-items:center;background:color-mix(in srgb,var(--blue2) 7%,transparent)}
 .drop.over{background:color-mix(in srgb,var(--blue2) 18%,transparent)}
@@ -234,6 +234,40 @@ body{margin:0}
 .shl{list-style:none;padding:0;margin:8px 0;display:flex;flex-direction:column;gap:6px}.shl li{display:flex;flex-wrap:wrap;gap:8px;align-items:center;border:1px solid var(--line);border-radius:10px;padding:8px 10px}.shl li>span{flex:1 1 180px;overflow-wrap:anywhere}.shl select{width:auto}
 .shadd{display:flex;flex-wrap:wrap;gap:10px;align-items:flex-end}.shadd .f{margin:0}
 .linkbtn{background:none;border:0;padding:0;font:inherit;color:var(--blue2);text-decoration:underline;cursor:pointer}
+.rvb.cm{background:var(--blue2);color:#fff}
+.bossbar{border:1px solid var(--line);border-left:5px solid var(--blue2);border-radius:14px;background:var(--card);padding:14px 16px;margin:0 0 14px;display:grid;gap:10px}
+.bossbar h3{font-size:18px}.bossbar ul{list-style:none;margin:0;padding:0;display:grid;gap:8px}
+.bossbar li{display:flex;flex-wrap:wrap;gap:6px 12px;align-items:center;justify-content:space-between;border-top:1px solid var(--line);padding-top:8px}
+.bossbar li span{color:var(--mute);font-size:14px}
+.rng{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));border:1px solid var(--line);border-radius:12px;overflow:hidden}
+@media(max-width:520px){.rng{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.rng label{position:relative}.rng input{position:absolute;opacity:0}
+.rng span{display:grid;place-items:center;text-align:center;min-height:48px;padding:6px 8px;font-weight:600;font-size:14px;cursor:pointer;box-shadow:-1px 0 0 var(--line)}
+.rng input:checked+span{background:var(--blue);color:#fff}.rng input:focus-visible+span{outline:3px solid var(--sun);outline-offset:-3px}
+.bprev{background:var(--soft);border-radius:10px;padding:10px 12px;font-size:14px}
+.bsl{list-style:none;padding:0;margin:0;display:grid;gap:8px}.bsl li{border:1px solid var(--line);border-radius:10px;padding:8px 10px;display:grid;gap:6px;font-size:14px}
+.bsl .row{gap:6px}.bsl .btn{min-height:36px;padding:4px 10px;font-size:13px}
+.cmts{border:1px solid var(--line);border-radius:12px;padding:12px;margin-top:12px;display:grid;gap:10px;background:var(--soft)}
+.cmts h4{margin:0;font-size:15px}.cmts>p{margin:0;font-size:13px;color:var(--mute)}
+.cmt{background:var(--card);border-radius:10px;padding:8px 10px;border-left:4px solid var(--blue2)}.cmt.me{border-left-color:var(--line)}
+.cmt b{font-size:13px}.cmt time{font-size:12px;color:var(--mute);margin-left:6px}.cmt p{margin:4px 0 0;white-space:pre-wrap;overflow-wrap:anywhere;font-size:14.5px}
+.cmt .linkbtn{font-size:12px;margin-left:8px;color:var(--danger)}
+.cmts textarea{width:100%;min-height:64px}.cmts .row .btn{min-height:40px}
+.rdr{position:fixed;inset:0;z-index:55;background:var(--bg);color:var(--ink);overflow-y:auto;display:flex;flex-direction:column}
+.rdr header{background:var(--c,var(--blue))}
+.rdr .rh{max-width:1240px;margin:0 auto;display:flex;gap:12px;align-items:flex-start;justify-content:space-between}
+.rdr .rh h2{font-size:clamp(22px,3.4vw,32px);color:#fff}.rdr .rh p{margin:4px 0 0;color:#e6ecfa;font-size:15px}
+.rdr .rh .btn{flex:none;color:var(--ink)}
+.rdr .rnote{max-width:1240px;margin:12px auto 0;background:rgba(255,255,255,.16);color:#fff;border-radius:10px;padding:8px 12px;font-size:14.5px;white-space:pre-wrap}
+.rdr .rb{max-width:1240px;width:100%;margin:0 auto;padding-block:18px 40px;display:grid;grid-template-columns:minmax(0,300px) minmax(0,1fr);gap:20px;align-items:start}
+@media(max-width:800px){.rdr .rb{grid-template-columns:minmax(0,1fr)}}
+.rdr .rl{display:grid;gap:4px;max-height:70vh;overflow-y:auto;border:1px solid var(--line);border-radius:12px;padding:6px;background:var(--card)}
+@media(max-width:800px){.rdr .rl{max-height:260px}}
+.rdr .rl button{display:grid;grid-template-columns:auto minmax(0,1fr);gap:2px 10px;text-align:left;border:0;background:none;padding:8px;border-radius:8px;font-size:14px;min-height:44px}
+.rdr .rl button[aria-current=true]{background:var(--soft);outline:2px solid var(--blue2)}
+.rdr .rl time{color:var(--mute);font-size:13px;grid-row:span 2}.rdr .rl small{color:var(--mute)}
+.rdr .rp{border:1px solid var(--line);border-radius:14px;background:var(--card);padding:16px 18px}
+.rdr .ro{display:inline-block;font-size:12px;font-weight:700;background:var(--soft);border-radius:6px;padding:2px 8px;color:var(--mute);margin-bottom:8px}
 .acct{display:flex;flex-wrap:wrap;align-items:center;justify-content:flex-end;gap:6px 10px;font-size:14px;color:#cfdaf5}
 .acct span{overflow-wrap:anywhere}
 .acct button{background:none;border:1px solid rgba(255,255,255,.55);color:#fff;border-radius:10px;min-height:40px;padding:4px 14px;font-weight:600;font-size:14px}
@@ -289,7 +323,7 @@ body{margin:0}
     </div>
     <div class="tools">
       <div class="seg" role="group" aria-label="Mode"><button id="modeEdit" aria-pressed="true">Edit</button><button id="modeView" aria-pressed="false">View</button></div>
-      <button class="btn" id="exportBtn" hidden>Export month</button>
+      <button class="btn" id="bossBtn">Share with my boss</button>
       <button class="btn" id="districtBtn">District calendar</button>
       <button class="btn" id="classesBtn">Manage classes</button>
       <button class="btn" id="backupBtn">Back up</button>
@@ -308,6 +342,7 @@ body{margin:0}
     </div>
     <span id="store"></span>
   </div>
+  <div id="bossBar"></div>
   <div id="empty"></div>
   <div id="nag"></div>
   <div class="cal" id="cal" role="grid" aria-label="Month calendar"></div>
@@ -330,6 +365,8 @@ body{margin:0}
   <div class="row"><button class="btn pri" type="button" id="mAdd">Add a class</button><button class="btn ghost" value="close">Done</button></div>
 </form></dialog>
 
+<dialog id="bossDlg" aria-labelledby="bossH"><form method="dialog" id="bossForm"><div id="bossBody" style="display:flex;flex-direction:column;gap:14px"></div></form></dialog>
+<section class="rdr" id="rdr" hidden aria-labelledby="rdrH"></section>
 <dialog id="shareDlg"><form method="dialog"><div id="shareBody"></div><div class="row"><button class="btn ghost" value="close">Done</button></div></form></dialog>
 
 <dialog id="backupDlg"><form method="dialog">
@@ -390,7 +427,7 @@ const S={dayTypes:{},classes:{},plans:{},district:{events:[],name:'',imported:''
 const ls={get(k,d){try{const v=localStorage.getItem('lp_'+k);return v?JSON.parse(v):d}catch{return d}},set(k,v){try{localStorage.setItem('lp_'+k,JSON.stringify(v))}catch{}}};
 function write(kind,id,data){ // kind: classes|plans|settings — always kept on this device; shared classes also go to the cloud
   saveLocal();
-  if(kind==='plans'){const i=id.indexOf('_'),cid=id.slice(0,i),date=id.slice(i+1);if(isOwnerCls(cid))pushPlan(cid,date,data&&{...data,updatedBy:myName()})}
+  if(kind==='plans'){const i=id.indexOf('_'),cid=id.slice(0,i),date=id.slice(i+1);if(isOwnerCls(cid))pushPlan(cid,date,data&&{...data,updatedBy:myName()});bossPush(cid,date,data)}
   if(kind==='classes'&&data&&isOwnerCls(id)&&CLOUD.user){const f=CLOUD.sdk;f.updateDoc(f.doc(CLOUD.db,'lp_classes',id),{name:data.name,subject:data.subject||'',color:data.color}).catch(cloudErr)}
 }
 function setStore(t){$('#store').textContent=t}
@@ -441,13 +478,15 @@ function stopListeners(){for(const u of CLOUD.unsubs)try{u()}catch{};CLOUD.unsub
 function unwatch(cid){try{CLOUD.planUnsub[cid]?.()}catch{};try{CLOUD.propUnsub[cid]?.()}catch{};delete CLOUD.planUnsub[cid];delete CLOUD.propUnsub[cid];delete CLOUD.props[cid];delete CLOUD.first[cid]}
 function dropCollabClass(id){delete S.classes[id];for(const k of Object.keys(S.plans))if(k.startsWith(id+'_'))delete S.plans[k];if(S.cur===id){S.cur=null;if(S.open)shut()}}
 function onUser(u){
-  stopListeners();CLOUD.user=u||null;CLOUD.ready=true;renderShareIfOpen();renderAcct();if(u)hideLanding();
+  stopListeners();bossStop();CLOUD.user=u||null;CLOUD.ready=true;renderShareIfOpen();renderAcct();if(u)hideLanding();
+  renderBossIfOpen();
   if(!u){for(const [id,c] of Object.entries(S.classes))if(c.shared&&!c.shared.owner)dropCollabClass(id);CLOUD.props={};saveLocal();render();return}
   ls.set('cloud',true);
   const f=CLOUD.sdk,email=(u.email||'').toLowerCase(),col=f.collection(CLOUD.db,'lp_classes'),seen={own:null,mem:null};
   const handle=(w,qs)=>{seen[w]=qs.docs.map(d=>({id:d.id,...d.data()}));if(seen.own&&seen.mem)applyClassDocs([...seen.own,...seen.mem])};
   CLOUD.unsubs.push(f.onSnapshot(f.query(col,f.where('owner','==',u.uid)),qs=>handle('own',qs),cloudErr));
   CLOUD.unsubs.push(f.onSnapshot(f.query(col,f.where('memberEmails','array-contains',email)),qs=>handle('mem',qs),cloudErr));
+  bossStart(u);
 }
 function applyClassDocs(list){
   const u=CLOUD.user;if(!u)return;const email=(u.email||'').toLowerCase(),ids=new Set();
@@ -613,6 +652,174 @@ function renderShare(){
     try{await navigator.clipboard.writeText(t);msg('Invite message copied.')}catch{msg(t)}};
   if($('#shStop'))$('#shStop').onclick=e=>{const t=e.currentTarget;if(t.dataset.sure){$('#shareDlg').close();stopSharing(cid)}else{t.dataset.sure='1';t.textContent='Stop sharing? People you added lose access. Your copy stays here.'}};
 }
+/* ---------- share with my boss: supervisors can read and comment, never edit ---------- */
+const BOSS={mine:[],theirs:[],cmts:{},cUnsub:{},unsubs:[],seeded:{},rd:null,rdUnsub:null,note:'',loadedMine:false,loadedTheirs:false};
+const RKINDS=[['day','One day'],['week','One week'],['month','One month'],['year','Whole school year']];
+const RHINT={day:'Which day',week:'Any day in that week',month:'Any day in that month',year:'Any day in that school year'};
+const rid36=p=>p+Date.now().toString(36)+Math.random().toString(36).slice(2,7);
+function rangeFor(kind,k){const d=parseKey(k);
+  if(kind==='day')return {from:k,to:k};
+  if(kind==='week'){const s=new Date(d);s.setDate(d.getDate()-d.getDay());const e=new Date(s);e.setDate(s.getDate()+6);return {from:dkey(s),to:dkey(e)}}
+  if(kind==='month')return {from:key(d.getFullYear(),d.getMonth(),1),to:key(d.getFullYear(),d.getMonth(),new Date(d.getFullYear(),d.getMonth()+1,0).getDate())};
+  const y=d.getMonth()>=6?d.getFullYear():d.getFullYear()-1;return {from:`${y}-07-01`,to:`${y+1}-06-30`}}
+function rangeLabel(kind,r){const f=k=>parseKey(k).toLocaleDateString(undefined,{month:'short',day:'numeric'});
+  if(kind==='day')return parseKey(r.from).toLocaleDateString(undefined,{weekday:'long',month:'long',day:'numeric',year:'numeric'});
+  if(kind==='week'){const m=parseKey(r.from);m.setDate(m.getDate()+1);const fr=new Date(m);fr.setDate(m.getDate()+4);return `Week of ${f(dkey(m))}–${m.getMonth()===fr.getMonth()?fr.getDate():f(dkey(fr))}, ${fr.getFullYear()}`}
+  if(kind==='month'){const d=parseKey(r.from);return `${MONTHS[d.getMonth()]} ${d.getFullYear()}`}
+  return `${r.from.slice(0,4)}–${r.to.slice(2,4)} school year`}
+const ownCids=()=>classList().filter(c=>!isCollab(c.id)).map(c=>c.id);
+const clsNames=r=>Object.values(r.classes||{}).map(c=>c.name).join(', ');
+const rvPlan=(p,c,d)=>({cls:c,date:d,...planFields(p)});
+const inRv=(rv,cid,d)=>(rv.cids||[]).includes(cid)&&d>=rv.from&&d<=rv.to;
+function plansIn(cids,r){const out={};for(const [k,p] of Object.entries(S.plans)){const i=k.indexOf('_'),c=k.slice(0,i),d=k.slice(i+1);if(cids.includes(c)&&d>=r.from&&d<=r.to&&hasContent(p))out[k]=rvPlan(p,c,d)}return out}
+function bossPush(cid,date,p){const f=CLOUD.sdk;if(!f||!CLOUD.user)return;
+  for(const rv of BOSS.mine)if(inRv(rv,cid,date)){const ref=f.doc(CLOUD.db,'lp_reviews',rv.id,'plans',cid+'_'+date);(p&&hasContent(p)?f.setDoc(ref,rvPlan(p,cid,date)):f.deleteDoc(ref)).catch(cloudErr)}}
+async function syncReview(rv){const f=CLOUD.sdk;
+  const want=plansIn(rv.cids||[],rv),qs=await f.getDocs(f.collection(CLOUD.db,'lp_reviews',rv.id,'plans')),have={};
+  qs.docs.forEach(d=>{const x=d.data();have[d.id]=rvPlan(x,x.cls,x.date)});
+  const ops=[];for(const id of Object.keys(have))if(!want[id])ops.push(['d',id]);
+  for(const [id,p] of Object.entries(want))if(JSON.stringify(p)!==JSON.stringify(have[id]))ops.push(['s',id,p]);
+  for(let i=0;i<ops.length;i+=400){const b=f.writeBatch(CLOUD.db);for(const [t,id,p] of ops.slice(i,i+400)){const ref=f.doc(CLOUD.db,'lp_reviews',rv.id,'plans',id);t==='d'?b.delete(ref):b.set(ref,p)}await b.commit()}
+  return Object.keys(want).length}
+function bossResync(cid){if(!CLOUD.user)return;for(const rv of BOSS.mine)if((rv.cids||[]).includes(cid))syncReview(rv).catch(cloudErr)}
+function bossStart(u){const f=CLOUD.sdk,email=(u.email||'').toLowerCase(),col=f.collection(CLOUD.db,'lp_reviews');
+  BOSS.unsubs.push(f.onSnapshot(f.query(col,f.where('owner','==',u.uid)),qs=>{
+    const first=!BOSS.loadedMine;BOSS.loadedMine=true;
+    BOSS.mine=qs.docs.map(d=>({id:d.id,...d.data()}));
+    for(const rv of BOSS.mine){if(!BOSS.cUnsub[rv.id])watchComments(rv);if(first&&!BOSS.seeded[rv.id]){BOSS.seeded[rv.id]=1;syncReview(rv).catch(cloudErr)}}
+    pruneComments();render();renderBossIfOpen();if(S.open)refreshBossComments()},cloudErr));
+  BOSS.unsubs.push(f.onSnapshot(f.query(col,f.where('bossEmail','==',email)),qs=>{
+    const prev=new Set(BOSS.theirs.map(r=>r.id)),first=!BOSS.loadedTheirs;BOSS.loadedTheirs=true;
+    BOSS.theirs=qs.docs.map(d=>({id:d.id,...d.data()})).filter(r=>r.owner!==u.uid).sort((a,b)=>(b.updated||'').localeCompare(a.updated||''));
+    if(!first)for(const r of BOSS.theirs)if(!prev.has(r.id))toast(`${r.ownerName||r.ownerEmail} shared lesson plans with you for comments`);
+    for(const r of BOSS.theirs)if(!BOSS.cUnsub[r.id])watchComments(r);
+    if(BOSS.rd&&BOSS.rd.rv.owner!==u.uid){const now=BOSS.theirs.find(r=>r.id===BOSS.rd.id);if(!now){closeReader();toast('Those lesson plans are no longer shared with you.')}else{BOSS.rd.rv=now;renderReader()}}
+    pruneComments();renderBossBar()},cloudErr));
+}
+function pruneComments(){for(const id of Object.keys(BOSS.cUnsub))if(!BOSS.mine.some(r=>r.id===id)&&!BOSS.theirs.some(r=>r.id===id))unwatchComments(id)}
+function bossStop(){for(const x of BOSS.unsubs)try{x()}catch{};BOSS.unsubs=[];for(const id of Object.keys(BOSS.cUnsub))unwatchComments(id);
+  BOSS.mine=[];BOSS.theirs=[];BOSS.cmts={};BOSS.loadedMine=BOSS.loadedTheirs=false;closeReader();renderBossBar()}
+function watchComments(rv){const f=CLOUD.sdk;
+  BOSS.cUnsub[rv.id]=f.onSnapshot(f.collection(CLOUD.db,'lp_reviews',rv.id,'comments'),qs=>{
+    const uid=CLOUD.user?.uid,list=qs.docs.map(d=>({id:d.id,...d.data()})).sort((a,b)=>(a.at||'').localeCompare(b.at||''));
+    const had=BOSS.cmts[rv.id];BOSS.cmts[rv.id]=list;
+    if(rv.owner===uid){const seen=ls.get('bossSeen',{}),last=seen[rv.id]||'',fresh=list.filter(c=>c.by!==uid&&(c.at||'')>last);
+      if(fresh.length){if(!(BOSS.rd&&BOSS.rd.id===rv.id))toast(`${fresh[fresh.length-1].byName||rv.bossEmail} left ${fresh.length===1?'a comment':fresh.length+' comments'} on your lesson plans`);seen[rv.id]=fresh[fresh.length-1].at;ls.set('bossSeen',seen)}}
+    else if(had&&list.some(c=>c.by!==uid&&!had.some(h=>h.id===c.id)))toast(`${rv.ownerName||'The teacher'} replied on their lesson plans`);
+    render();if(S.open)refreshBossComments();if(BOSS.rd?.id===rv.id)renderReader();renderBossIfOpen()},
+    e=>{if(!/permission/.test(e?.code||''))cloudErr(e)})}
+function unwatchComments(id){try{BOSS.cUnsub[id]?.()}catch{};delete BOSS.cUnsub[id];delete BOSS.cmts[id]}
+function bossCount(cid,k){const uid=CLOUD.user?.uid;let n=0;for(const rv of BOSS.mine)if(inRv(rv,cid,k))n+=(BOSS.cmts[rv.id]||[]).filter(c=>c.cls===cid&&c.date===k&&c.by!==uid).length;return n}
+function cmtHTML(c){const uid=CLOUD.user?.uid,can=c.by===uid;
+  return `<div class="cmt${c.by===uid?' me':''}"><b>${esc(c.by===uid?'You':(c.byName||c.byEmail||''))}</b><time>${esc(when(c.at))}</time>${can?`<button type="button" class="linkbtn" data-cdel="${esc(c.rid+'|'+c.id)}">Delete</button>`:''}<p>${esc(c.text)}</p></div>`}
+function keepText(id,fn){const t=$('#'+id),v=t?.value||'',fo=document.activeElement===t;fn();const n=$('#'+id);if(n&&v){n.value=v}if(n&&fo)n.focus()}
+function refreshBossComments(){const el=$('#bossC');if(!el||!S.open)return;const cid=S.cur,k=S.open.date;
+  const rvs=BOSS.mine.filter(rv=>inRv(rv,cid,k));if(!rvs.length){el.innerHTML='';return}
+  const list=rvs.flatMap(rv=>(BOSS.cmts[rv.id]||[]).filter(c=>c.cls===cid&&c.date===k).map(c=>({...c,rid:rv.id}))).sort((a,b)=>(a.at||'').localeCompare(b.at||''));
+  const who=[...new Set(rvs.map(r=>r.bossEmail))].join(', '),rid=(list[list.length-1]||{}).rid||rvs[0].id;
+  keepText('bcText',()=>{el.innerHTML=`<div class="cmts"><h4>Comments from your supervisor</h4><p>Shared with ${esc(who)}. They can read this plan and comment, but can't change it.</p>${list.map(c=>cmtHTML(c,true)).join('')||'<p>No comments on this day yet.</p>'}
+    <label class="f" style="margin:0"><span class="sr">Your reply</span><textarea id="bcText" rows="2" placeholder="${list.length?'Reply to your supervisor':'Add a note for your supervisor'}"></textarea></label>
+    <div class="row"><button type="button" class="btn" id="bcPost" data-rid="${esc(rid)}">Post</button></div></div>`})}
+async function postComment(rid,cls,date,text){const f=CLOUD.sdk,u=CLOUD.user;text=(text||'').trim();if(!text)return false;if(!u||!f){toast('Sign in to comment.');return false}
+  const id=rid36('c'),c={cls,date,text:text.slice(0,4000),by:u.uid,byEmail:(u.email||'').toLowerCase(),byName:myName(),at:nowIso()};
+  try{await f.setDoc(f.doc(CLOUD.db,'lp_reviews',rid,'comments',id),c);return true}catch(e){cloudErr(e);return false}}
+async function deleteComment(rid,id){const f=CLOUD.sdk;try{await f.deleteDoc(f.doc(CLOUD.db,'lp_reviews',rid,'comments',id))}catch(e){cloudErr(e)}}
+function renderBossBar(){const el=$('#bossBar');if(!el)return;const l=BOSS.theirs;if(!l.length){el.innerHTML='';return}
+  el.innerHTML=`<div class="bossbar"><h3>Shared with you for comments</h3><ul>${l.map(r=>{const n=(BOSS.cmts[r.id]||[]).length;
+    return `<li><div><b>${esc(r.ownerName||r.ownerEmail)}</b> · ${esc(clsNames(r))}<br><span>${esc(r.label)}${n?' · '+n+(n===1?' comment':' comments'):''}</span></div><button type="button" class="btn pri" data-rdopen="${esc(r.id)}">Open</button></li>`}).join('')}</ul></div>`}
+function openReader(id){const rv=BOSS.theirs.find(r=>r.id===id)||BOSS.mine.find(r=>r.id===id);if(!rv)return;const f=CLOUD.sdk;
+  closeReader();BOSS.rd={id,rv,plans:null,sel:null};
+  BOSS.rdUnsub=f.onSnapshot(f.collection(CLOUD.db,'lp_reviews',id,'plans'),qs=>{if(!BOSS.rd)return;BOSS.rd.plans=qs.docs.map(d=>d.data()).sort((a,b)=>(a.date+a.cls).localeCompare(b.date+b.cls));renderReader()},e=>{if(!/permission/.test(e?.code||''))cloudErr(e)});
+  if(!BOSS.cUnsub[id])watchComments(rv);
+  $('#rdr').hidden=false;document.body.style.overflow='hidden';renderReader();setTimeout(()=>$('#rdClose')?.focus(),0)}
+function closeReader(){try{BOSS.rdUnsub?.()}catch{};BOSS.rdUnsub=null;BOSS.rd=null;const r=$('#rdr');if(r&&!r.hidden){r.hidden=true;r.innerHTML='';document.body.style.overflow=''}}
+function renderReader(){const R=BOSS.rd,el=$('#rdr');if(!R||!el)return;const rv=R.rv,uid=CLOUD.user?.uid,own=rv.owner===uid,cm=BOSS.cmts[rv.id]||[];
+  const items=[{k:'|',p:null}].concat((R.plans||[]).map(p=>({k:p.cls+'|'+p.date,p})));
+  if((R.sel==null&&R.plans)||(R.sel!=null&&R.plans&&!items.some(i=>i.k===R.sel)))R.sel=(items[1]||items[0]).k;
+  const selK=R.sel==null?'|':R.sel;
+  const cnt=k=>cm.filter(c=>(c.cls||'')+'|'+(c.date||'')===k).length;
+  const cols=Object.values(rv.classes||{}),c1=cols.length===1?cols[0].color:'';
+  const sel=items.find(i=>i.k===selK),[scls,sdate]=selK.split('|'),cl=rv.classes?.[scls];
+  const thread=cm.filter(c=>(c.cls||'')+'|'+(c.date||'')===selK).map(c=>cmtHTML({...c,rid:rv.id},own)).join('')||`<p>${sel.p?'No comments on this plan yet.':'No general comments yet.'}</p>`;
+  const lst=el.querySelector('.rl')?.scrollTop||0;
+  keepText('rcText',()=>{el.innerHTML=`<header class="pad"${c1?` style="--c:${esc(c1)}"`:''}><div class="rh"><div><h2 id="rdrH">${own?'Preview: what your supervisor sees':esc(rv.ownerName||rv.ownerEmail)+'\u2019s lesson plans'}</h2>
+      <p>${esc(clsNames(rv))} · ${esc(rv.label)} · ${own?'Shared with '+esc(rv.bossEmail):'You can read and comment'}</p></div><button type="button" class="btn" id="rdClose">Close</button></div>
+      ${rv.note?`<div class="rnote">${esc(rv.note)}</div>`:''}</header>
+    <div class="rb pad"><nav class="rl" aria-label="Lesson plans">${items.map(i=>{const n=cnt(i.k),c=i.p&&rv.classes?.[i.p.cls];
+        return `<button type="button" data-rsel="${esc(i.k)}" aria-current="${i.k===selK}"><time>${i.p?esc(fmtDay(i.p.date)):'All'}</time><span>${i.p?esc(i.p.title||firstLine(i.p.objectives)||'Lesson plan'):'General comments'}</span><small>${i.p&&cols.length>1?esc(c?.name||'')+' · ':''}${n?n+(n===1?' comment':' comments'):i.p?'':'About all of these plans'}</small></button>`}).join('')}
+        ${R.plans&&!R.plans.length?'<p class="none" style="padding:8px">No lesson plans in these dates yet.</p>':''}${R.plans?'':'<p class="none" style="padding:8px">Loading…</p>'}</nav>
+      <section class="rp" id="rpanel" aria-live="polite"><span class="ro">Comment only</span>
+        ${sel.p?`<h3 style="margin:0">${esc(parseKey(sdate).toLocaleDateString(undefined,{weekday:'long',month:'long',day:'numeric',year:'numeric'}))}</h3><p style="margin:2px 0 12px;color:var(--mute)">${esc(cl?.name||'')}${cl?.subject?' · '+esc(cl.subject):''}</p><div class="pv" style="--c:${esc(cl?.color||'var(--blue2)')}">${planView(sel.p,FIELDS)}</div>`
+          :`<h3 style="margin:0 0 6px">General comments</h3><p style="margin:0;color:var(--mute)">Comments about ${esc(rv.label)} as a whole.</p>`}
+        <div class="cmts"><h4>Comments</h4>${thread}
+          <label class="f" style="margin:0"><span class="sr">Your comment</span><textarea id="rcText" rows="3" placeholder="${own?'Reply to your supervisor':'Write a comment for '+esc(rv.ownerName||'the teacher')}"></textarea></label>
+          <div class="row"><button type="button" class="btn pri" id="rcPost">Post comment</button></div></div></section></div>`});
+  const nl=el.querySelector('.rl');if(nl)nl.scrollTop=lst}
+/* boss share dialog */
+const bossForm={kind:'week',date:'',cid:'',email:'',note:''};
+function renderBossIfOpen(){if($('#bossDlg')?.open)renderBoss()}
+function openBossDlg(){if(!classList().length){openClassDlg();return}
+  const own=ownCids(),now=new Date();bossForm.date=S.y===now.getFullYear()&&S.m===now.getMonth()?TODAY:key(S.y,S.m,1);
+  bossForm.cid=own.includes(S.cur)?S.cur:(own[0]||'');if(!bossForm.email)bossForm.email=ls.get('bossEmail','');BOSS.note='';
+  renderBoss();$('#bossDlg').showModal();
+  startCloud().then(renderBoss).catch(e=>{$('#bossBody').innerHTML=`<h3 id="bossH">Share with my boss</h3><p>${esc(e.message||'Sharing is not available here.')}</p><div class="row"><button class="btn ghost" value="close">Close</button></div>`})}
+function bossMsg(rv){return `I shared my lesson plans (${clsNames(rv)}, ${rv.label}) with you for comments. Open https://mrubenstein6192.github.io/lesson-planner/ and sign in with your Google account (${rv.bossEmail}). You can read the plans and leave comments.`}
+function renderBoss(){const b=$('#bossBody');if(!b)return;const u=CLOUD.user,F=bossForm,close='<button class="btn ghost" value="close">Close</button>';
+  const intro='<p style="margin:0;color:var(--mute)">Share a day, a week, a month or the whole school year. Your supervisor can read those plans and leave comments, but can\'t change anything.</p>';
+  if(!u){b.innerHTML=`<h3 id="bossH">Share with my boss</h3>${intro}<p style="margin:0">Sign in with Google first, so your supervisor can open what you share.</p><div class="row"><button type="button" class="btn pri" id="bSignIn">Sign in with Google</button>${close}</div>`;$('#bSignIn').onclick=signIn;return}
+  const own=ownCids();
+  if(!own.length){b.innerHTML=`<h3 id="bossH">Share with my boss</h3><p>You can share classes you own. A class a co-teacher shared with you can only be shared by that teacher.</p><div class="row">${close}</div>`;return}
+  if(F.cid!=='*'&&!own.includes(F.cid))F.cid=own[0];
+  const r=rangeFor(F.kind,F.date||TODAY),cids=F.cid==='*'?own:[F.cid],n=Object.keys(plansIn(cids,r)).length;
+  b.innerHTML=`<h3 id="bossH">Share with my boss</h3>${intro}
+    <fieldset style="border:0;padding:0;margin:0;min-width:0"><legend style="font-weight:600;font-size:14px;margin-bottom:6px">What to share</legend><div class="rng">${RKINDS.map(([v,l])=>`<label><input type="radio" name="bKind" value="${v}" ${v===F.kind?'checked':''}><span>${l}</span></label>`).join('')}</div></fieldset>
+    <label class="f">${RHINT[F.kind]}<input type="date" id="bDate" value="${esc(F.date)}"></label>
+    <label class="f">Class<select id="bCls">${own.map(id=>`<option value="${esc(id)}" ${id===F.cid?'selected':''}>${esc(S.classes[id].name)}</option>`).join('')}${own.length>1?`<option value="*" ${F.cid==='*'?'selected':''}>All my classes</option>`:''}</select></label>
+    <label class="f">Your supervisor's Google email<input type="email" id="bEmail" value="${esc(F.email)}" placeholder="principal@edison.k12.nj.us" autocomplete="off"></label>
+    <label class="f">Note to your supervisor <em>Optional</em><textarea id="bNote" rows="2">${esc(F.note)}</textarea></label>
+    <div class="bprev"><b>${esc(rangeLabel(F.kind,r))}</b> · ${esc(cids.map(c=>S.classes[c].name).join(', '))} · ${n===0?'no lesson plans in these dates yet. Plans you add later will show up for them.':n===1?'1 lesson plan':n+' lesson plans'}</div>
+    <p class="saved" id="bMsg" role="status" style="margin:0">${esc(BOSS.note)}</p>
+    <div class="row"><button type="button" class="btn pri" id="bShare">Share for comments</button>${F.kind==='month'&&F.cid!=='*'?'<button type="button" class="btn ghost" id="bDl">Download a copy instead</button>':''}${close}</div>
+    ${BOSS.mine.length?`<h4 style="margin:6px 0 0;font-size:15px">Shared so far</h4><ul class="bsl">${BOSS.mine.slice().sort((a,b)=>(b.updated||'').localeCompare(a.updated||'')).map(rv=>{const c=(BOSS.cmts[rv.id]||[]).filter(x=>x.by!==u.uid).length;
+      return `<li><div><b>${esc(rv.label)}</b> · ${esc(clsNames(rv))}<br><span style="color:var(--mute)">with ${esc(rv.bossEmail)}${c?' · '+c+(c===1?' comment':' comments'):''}</span></div><div class="row"><button type="button" class="btn ghost" data-bprev="${esc(rv.id)}">Preview</button><button type="button" class="btn ghost" data-bcopy="${esc(rv.id)}">Copy a message to send</button><button type="button" class="btn ghost danger" data-bstop="${esc(rv.id)}">Stop sharing</button></div></li>`}).join('')}</ul>`:''}`;
+  b.querySelectorAll('[name=bKind]').forEach(x=>x.onchange=()=>{F.kind=x.value;BOSS.note='';renderBoss()});
+  $('#bDate').onchange=e=>{if(isoOk(e.target.value)){F.date=e.target.value;renderBoss()}};
+  $('#bCls').onchange=e=>{F.cid=e.target.value;renderBoss()};
+  $('#bEmail').oninput=e=>F.email=e.target.value;$('#bNote').oninput=e=>F.note=e.target.value;
+  $('#bShare').onclick=async()=>{const e=F.email.trim().toLowerCase(),m=t=>{BOSS.note=t;$('#bMsg').textContent=t};
+    if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(e)){m('Enter your supervisor\'s full email address.');$('#bEmail').focus();return}
+    if(e===(u.email||'').toLowerCase()){m('That\'s your own email. Enter your supervisor\'s.');return}
+    $('#bShare').disabled=true;m('Sharing…');
+    try{const rv=await shareWithBoss(F);F.note='';BOSS.note=`Shared ${rv.label} with ${e}. Tell them to open the lesson planner and sign in with that Google account. "Copy a message to send" below has a ready-made note.`;render();renderBoss()}
+    catch(err){$('#bShare').disabled=false;m('Couldn\'t share: '+(err?.message||'try again'))}};
+  if($('#bDl'))$('#bDl').onclick=()=>{const d=parseKey(F.date||TODAY);downloadMonth(F.cid,d.getFullYear(),d.getMonth()).then(()=>{BOSS.note='Downloaded a copy of '+MONTHS[d.getMonth()]+'.';$('#bMsg').textContent=BOSS.note}).catch(()=>{})};
+}
+async function shareWithBoss(F){const f=CLOUD.sdk,u=CLOUD.user,own=ownCids(),cids=F.cid==='*'?own:[F.cid],r=rangeFor(F.kind,F.date||TODAY),email=F.email.trim().toLowerCase();
+  const label=rangeLabel(F.kind,r),classes={};for(const c of cids){const x=S.classes[c];classes[c]={name:x.name,subject:x.subject||'',color:x.color}}
+  const same=BOSS.mine.find(x=>x.bossEmail===email&&x.from===r.from&&x.to===r.to&&JSON.stringify([...(x.cids||[])].sort())===JSON.stringify([...cids].sort()));
+  const id=same?.id||rid36('r');
+  const doc={owner:u.uid,ownerEmail:(u.email||'').toLowerCase(),ownerName:myName(),bossEmail:email,kind:F.kind,from:r.from,to:r.to,label,cids,classes,note:(F.note||'').trim().slice(0,1000),created:same?.created||nowIso(),updated:nowIso()};
+  await f.setDoc(f.doc(CLOUD.db,'lp_reviews',id),doc);
+  const rv={id,...doc};if(same)Object.assign(same,doc);else BOSS.mine.push(rv);BOSS.seeded[id]=1;if(!BOSS.cUnsub[id])watchComments(rv);
+  await syncReview(rv);ls.set('bossEmail',email);return rv}
+async function stopBoss(id){const f=CLOUD.sdk;
+  try{for(const sub of ['plans','comments']){const qs=await f.getDocs(f.collection(CLOUD.db,'lp_reviews',id,sub));for(let i=0;i<qs.docs.length;i+=400){const b=f.writeBatch(CLOUD.db);qs.docs.slice(i,i+400).forEach(d=>b.delete(f.doc(CLOUD.db,'lp_reviews',id,sub,d.id)));await b.commit()}}
+    await f.deleteDoc(f.doc(CLOUD.db,'lp_reviews',id));unwatchComments(id);BOSS.mine=BOSS.mine.filter(r=>r.id!==id);BOSS.note='Stopped sharing. Your supervisor can no longer open those plans.';render();renderBoss()}
+  catch(e){cloudErr(e)}}
+$('#bossBtn').onclick=openBossDlg;
+$('#bossBody').addEventListener('click',async e=>{const t=e.target.closest('button');if(!t)return;
+  if(t.dataset.bprev){$('#bossDlg').close();openReader(t.dataset.bprev)}
+  else if(t.dataset.bcopy){const rv=BOSS.mine.find(r=>r.id===t.dataset.bcopy);if(!rv)return;const msg=bossMsg(rv);
+    try{await navigator.clipboard.writeText(msg);BOSS.note='Message copied. Paste it into an email to '+rv.bossEmail+'.'}catch{BOSS.note=msg}$('#bMsg').textContent=BOSS.note}
+  else if(t.dataset.bstop){if(t.dataset.sure)stopBoss(t.dataset.bstop);else{t.dataset.sure='1';t.textContent='Stop sharing? They lose access and comments are deleted.'}}});
+document.addEventListener('click',async e=>{const t=e.target.closest('button');if(!t)return;
+  if(t.dataset.rdopen)openReader(t.dataset.rdopen);
+  else if(t.dataset.rsel!=null&&BOSS.rd){BOSS.rd.sel=t.dataset.rsel;$('#rcText')&&($('#rcText').value='');renderReader();if(matchMedia('(max-width:800px)').matches)$('#rpanel')?.scrollIntoView({behavior:'smooth'})}
+  else if(t.id==='rdClose')closeReader();
+  else if(t.id==='rcPost'&&BOSS.rd){const [c,d]=(BOSS.rd.sel||'|').split('|');t.disabled=true;if(await postComment(BOSS.rd.id,c,d,$('#rcText').value)){$('#rcText').value='';toast('Comment posted')}t.disabled=false}
+  else if(t.id==='bcPost'&&S.open){t.disabled=true;if(await postComment(t.dataset.rid,S.cur,S.open.date,$('#bcText').value)){$('#bcText').value='';toast('Posted')}t.disabled=false}
+  else if(t.dataset.cdel){if(!t.dataset.sure){t.dataset.sure='1';t.textContent='Delete this comment?';return}const [rid,id]=t.dataset.cdel.split('|');deleteComment(rid,id)}});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&BOSS.rd&&!document.querySelector('dialog[open]')){e.preventDefault();closeReader()}});
 function wireShareAcct(){if($('#shOut'))$('#shOut').onclick=signOutHome}
 
 function loadLocal(){S.classes=ls.get('classes',{});S.plans=ls.get('plans',{});S.dayTypes=ls.get('daytypes',{});
@@ -801,14 +1008,14 @@ function render(){checkBackup&&setTimeout(checkBackup,0);
   for(let i=0;i<42;i++){
     const d=new Date(start);d.setDate(start.getDate()+i);
     if(i===35&&d.getMonth()!==S.m)break;
-    const k=dkey(d),evs=eventsOn(k),closed=dayClosed(k,re),t=S.dayTypes[k]||'',p=cls&&S.plans[`${cls.id}_${k}`],pend=cls?(CLOUD.props[cls.id]||[]).filter(x=>x.date===k).length:0;
+    const k=dkey(d),evs=eventsOn(k),closed=dayClosed(k,re),t=S.dayTypes[k]||'',p=cls&&S.plans[`${cls.id}_${k}`],pend=cls?(CLOUD.props[cls.id]||[]).filter(x=>x.date===k).length:0,bc=cls?bossCount(cls.id,k):0;
     const cl=['day',d.getMonth()!==S.m&&'out',(d.getDay()%6===0)&&'wk',closed&&'closed',t&&t!=='closed'&&typeClass(t),k===TODAY&&'today'].filter(Boolean).join(' ');
-    const label=`${MONTHS[d.getMonth()]} ${d.getDate()}${t?', '+typeLabel(t):closed?', no school':''}${p?', has plan':''}${p&&STATUS[p.status]?', '+STATUS[p.status][0]:''}${pend?(cls&&isCollab(cls.id)?', your suggested changes are waiting for review':', suggested changes to review'):''}`;
+    const label=`${MONTHS[d.getMonth()]} ${d.getDate()}${t?', '+typeLabel(t):closed?', no school':''}${p?', has plan':''}${p&&STATUS[p.status]?', '+STATUS[p.status][0]:''}${pend?(cls&&isCollab(cls.id)?', your suggested changes are waiting for review':', suggested changes to review'):''}${bc?', '+bc+' '+(bc===1?'comment':'comments')+' from your supervisor':''}`;
     h+=`<button class="${cl}" data-k="${k}" aria-label="${esc(label)}" style="--c:${esc(cls?.color||'#2a56b8')}"><span class="n">${d.getDate()}</span>`+
       (t?`<span class="ev t ${typeClass(t)}">${esc(typeLabel(t))}</span>`:'')+evs.slice(0,t?1:2).map(e=>`<span class="ev" title="${esc(e.title)}">${esc(e.title)}</span>`).join('')+
-      (p&&hasContent(p)?`<span class="pl">${STATUS[p.status]?`<i class="st ${p.status}" aria-hidden="true">${STATUS[p.status][1]}</i>`:''}${esc(p.title||firstLine(p.objectives)||'Lesson plan')}</span><span class="dot"></span>`:'')+(pend?`<span class="rvb${isCollab(cls.id)?' mine':''}">${isCollab(cls.id)?'Suggested':'Review'+(pend>1?' ('+pend+')':'')}</span>`:'')+`</button>`;
+      (p&&hasContent(p)?`<span class="pl">${STATUS[p.status]?`<i class="st ${p.status}" aria-hidden="true">${STATUS[p.status][1]}</i>`:''}${esc(p.title||firstLine(p.objectives)||'Lesson plan')}</span><span class="dot"></span>`:'')+(pend?`<span class="rvb${isCollab(cls.id)?' mine':''}">${isCollab(cls.id)?'Suggested':'Review'+(pend>1?' ('+pend+')':'')}</span>`:'')+(bc?`<span class="rvb cm">${bc===1?'1 comment':bc+' comments'}</span>`:'')+`</button>`;
   }
-  $('#cal').innerHTML=h;
+  $('#cal').innerHTML=h;renderBossBar();
 }
 const firstLine=s=>(s||'').split('\n').map(x=>x.replace(/^[-•*\d.)\s]+/,'').trim()).find(Boolean)||'';
 const hasContent=p=>p&&(p.title||p.status||(p.reflection||'').trim()||FIELDS.some(([f])=>(p[f]||'').trim()));
@@ -832,6 +1039,7 @@ function openDay(k){
    <div class="db">
     <div id="review"></div>
     <div id="dNotes"></div>
+    <div id="bossC"></div>
     <label class="f">Lesson title<input type="text" id="f_title" placeholder="e.g. Comparing ratios with tape diagrams"></label>
     <div class="drop" id="drop">
       <svg width="40" height="48" viewBox="0 0 40 48" aria-hidden="true"><path d="M4 2h22l10 10v32a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2z" fill="var(--card)" stroke="var(--blue2)" stroke-width="2.5"/><path d="M26 2v10h10" fill="none" stroke="var(--blue2)" stroke-width="2.5"/><rect x="7" y="27" width="26" height="11" rx="2" fill="var(--blue2)"/><text x="20" y="35.5" text-anchor="middle" font-size="8" font-weight="700" fill="#fff" font-family="Inter,sans-serif">PDF</text></svg>
@@ -872,6 +1080,7 @@ function refreshDrawerHead(){
   $('#dNotes').innerHTML=`<label class="f dtype"><span>Type of day <em>applies to all classes</em></span><select id="dayType">${DAYTYPES.map(([v,l])=>`<option value="${v}" ${v===t?'selected':''}>${l}</option>`).join('')}</select></label>`+
     (t&&t!=='regular'?`<div class="note ${t==='closed'?'closed':'ev t '+typeClass(t)}" style="margin-top:10px">${esc(typeLabel(t))}</div>`:'')+
     evs.map(e=>{const c=!t&&isClosed(e,re);return `<div class="note ${c?'closed':'ev'}" style="margin-top:10px">${c?'No school · ':'District: '}${esc(e.title)}</div>`}).join('');
+  refreshBossComments();
 }
 function renderChips(){const codes=[...new Set(($('#f_standards')?.value||'').match(STD_RE)||[])];$('#stdChips').innerHTML=codes.map(c=>`<span class="chip">${esc(c)}</span>`).join('')}
 function setStatusUI(v){document.querySelectorAll('[name=st]').forEach(i=>i.checked=i.value===v)}
@@ -958,10 +1167,10 @@ function doShift(scope){
     const items=Object.values(S.plans).filter(p=>p.cls===c&&p.date>=k).sort((a,b)=>a.date<b.date?1:-1);
     for(const p of items){const nk=nextSchool(p.date,re);delete S.plans[`${c}_${p.date}`];S.plans[`${c}_${nk}`]={...p,date:nk};moved++}
   }
-  saveLocal();for(const c in prevKeys)pushWholeClass(c,prevKeys[c]);shut();render();
+  saveLocal();for(const c in prevKeys){pushWholeClass(c,prevKeys[c]);bossResync(c)}shut();render();
   toast(moved?`Moved ${moved} plan${moved===1?'':'s'} forward one school day.`:`No plans to move.${mark?' Day marked No School.':''}`,{label:'Undo',fn:()=>{
     const after={};for(const c in prevKeys)after[c]=Object.keys(S.plans).filter(k=>k.startsWith(c+'_'));
-    S.plans=before.plans;S.dayTypes=before.dayTypes;saveLocal();for(const c in after)pushWholeClass(c,after[c]);render();toast('Shift undone')}});
+    S.plans=before.plans;S.dayTypes=before.dayTypes;saveLocal();for(const c in after){pushWholeClass(c,after[c]);bossResync(c)}render();toast('Shift undone')}});
 }
 function snap(){const o={title:$('#f_title').value,status:getStatusUI(),reflection:$('#f_reflection').value};for(const [f] of FIELDS)o[f]=$('#f_'+f).value;return o}
 function restore(o,quiet){$('#f_title').value=o.title||'';for(const [f] of FIELDS)$('#f_'+f).value=o[f]||'';if('status' in o)setStatusUI(o.status||'');if('reflection' in o)$('#f_reflection').value=o.reflection||'';if(quiet){S.open.dirty=true;return}renderChips();touch()}
@@ -973,7 +1182,7 @@ $('#scrim').onclick=close;
 $('#drawer').addEventListener('change',e=>{if(e.target.id!=='dayType'||!S.open)return;const k=S.open.date,v=e.target.value;
   if(v)S.dayTypes[k]=v;else delete S.dayTypes[k];write('settings','daytypes',{types:S.dayTypes});render();refreshDrawerHead();$('#dayType').focus();
   toast(v?`Marked as ${typeLabel(v)}`:'Using the district calendar for this day')});
-$('#drawer').addEventListener('input',e=>{if(S.open&&e.target.matches('textarea,#f_title')){touch();if(e.target.id==='f_standards')renderChips()}});
+$('#drawer').addEventListener('input',e=>{if(S.open&&e.target.matches('textarea:not(#bcText),#f_title')){touch();if(e.target.id==='f_standards')renderChips()}});
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&S.open&&!document.querySelector('dialog[open]'))close()});
 addEventListener('pagehide',()=>{if(S.open?.dirty&&!view)draft.set(S.open.id,snap())});
 
@@ -1369,7 +1578,7 @@ function openView(k){
   const cls=S.classes[S.cur];if(!cls)return;const {id,p}=planFor(k);S.open={id,date:k,p,dirty:false};
   const dr=$('#drawer');dr.style.setProperty('--c',cls.color);
   dr.innerHTML=`<div class="dh"><div class="t" id="dhT"></div><button class="ib" id="dPrev" aria-label="Previous school day">‹</button><button class="ib" id="dNext" aria-label="Next school day">›</button><button class="ib" id="dClose" aria-label="Close">✕</button></div>
-   <div class="db"><div id="dNotes"></div><div class="pv">${planView(p,FIELDS)}</div>
+   <div class="db"><div id="dNotes"></div><div id="bossC"></div><div class="pv">${planView(p,FIELDS)}</div>
    <div class="row" style="border-top:1px solid var(--line);padding-top:14px">${canEditCls(S.cur)?'<button class="btn" id="toEdit">Edit this plan</button>':''}<button class="btn sun" id="obsBtn">★ Observation-ready plan</button></div></div>`;
   refreshDrawerHead();$('#scrim').hidden=false;dr.hidden=false;
   $('#dClose').onclick=close;$('#dPrev').onclick=()=>stepDay(-1);$('#dNext').onclick=()=>stepDay(1);if($('#toEdit'))$('#toEdit').onclick=()=>setView(false);$('#obsBtn').onclick=openObs;$('#dClose').focus();
@@ -1432,14 +1641,9 @@ show(dates[0]||key(new Date(D.y,D.m,1)));}`;
 <script>${js.replace(/<\/script/gi,'<\\/script')}<\/script></body></html>`;
 }
 const dlP=Promise.resolve({save:async({filename,data})=>{const u=URL.createObjectURL(new Blob([data],{type:'text/html'}));const a=document.createElement('a');a.href=u;a.download=filename;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),4000)}});
-dlP.then(d=>{if(d)$('#exportBtn').hidden=false});
-$('#exportBtn').onclick=async()=>{
-  const cls=S.classes[S.cur];if(!cls){openClassDlg();return}
-  const dl=await dlP;if(!dl)return;const b=$('#exportBtn'),label=b.textContent;
-  const name=`${cls.name} ${MONTHS[S.m]} ${S.y} lesson plans.html`.replace(/[^\p{L}\p{N} ._-]/gu,'').replace(/\s+/g,' ');
-  try{await dl.save({filename:name,data:exportHTML()});b.textContent='Exported'}catch(e){b.textContent=e?.code==='host_unavailable'?'Open in a browser to export':'Export cancelled'}
-  setTimeout(()=>b.textContent=label,2500);
-};
+function downloadMonth(cid,y,m){const keep=[S.cur,S.y,S.m];S.cur=cid;S.y=y;S.m=m;let html;try{html=exportHTML()}finally{[S.cur,S.y,S.m]=keep}
+  const cls=S.classes[cid],name=`${cls.name} ${MONTHS[m]} ${y} lesson plans.html`.replace(/[^\p{L}\p{N} ._-]/gu,'').replace(/\s+/g,' ');
+  return dlP.then(dl=>dl.save({filename:name,data:html}))}
 /* ---------- backup ---------- */
 let pendingRestore=null;
 $('#backupBtn').onclick=()=>{$('#bConfirm').hidden=true;const lb=ls.get('lastBackup','');$('#bMsg').textContent=lb?'Last backup downloaded '+lb+'.':'No backup downloaded yet.';$('#backupDlg').showModal()};
