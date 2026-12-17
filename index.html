@@ -457,7 +457,7 @@ DOCUMENT TEXT:
 ${text.slice(0,40000)}
 >>>`;
       const v=await sample.json(prompt,images.length?{modelTier:'complex',images}:{modelTier:'complex'});
-      if(v&&Array.isArray(v.events)){evs=v.events.filter(x=>isoOk(x?.start)).map(x=>({start:x.start,end:isoOk(x.end)&&x.end>=x.start?x.end:x.start,title:String(x.title||'District event').slice(0,120),closed:x.closed===true}));how='with Claude';name=String(v.name||'')}}
+      if(v&&Array.isArray(v.events)){evs=v.events.filter(x=>isoOk(x?.start)).map(x=>({start:x.start,end:isoOk(x.end)&&x.end>=x.start?x.end:x.start,title:String(x.title||'District event').slice(0,120),closed:x.closed===true}));how='with AI';name=String(v.name||'')}}
     catch(e){}}
   if(!evs){if(text.replace(/\s/g,'').length<40){info.textContent='This PDF has no readable text (it may be a scanned image), so its dates could not be found.';return}
     evs=heuristicDistrict(text);how='by matching dates in the text'}
@@ -622,7 +622,7 @@ function wireDrawer(){
     $('#keepBtn').onclick=()=>footBar();$('#keepBtn').focus();
     $('#yesDel').onclick=()=>{const id=S.open.id;draft.del(id);delete S.plans[id];write('plans',id,null);S.open.dirty=false;render();shut();toast('Plan deleted')}};
   $('#suggest').onclick=suggestStandards;
-  $('#diffBtn').onclick=()=>suggestDiff(false);
+  $('#diffBtn').onclick=aiDiff;
   document.querySelectorAll('[name=st]').forEach(i=>i.onchange=touch);
   $('#shiftBtn').onclick=()=>guard(()=>{if(S.open)askShift()});
 }
@@ -731,9 +731,50 @@ function suggestDiff(auto){
   if(!auto)showUndo(`Added ${r.lines.length} differentiation ideas based on this lesson. Edit them to fit your students, or tap Suggest ideas again for different ones.`);
   return r.lines.length;
 }
+async function aiDiff(){
+  const sample=await within(sampleP,3000);if(!sample)return suggestDiff(false);
+  const L={t:$('#f_title').value.trim(),o:$('#f_objectives').value.trim(),a:$('#f_activities').value.trim(),s:$('#f_assessment').value.trim()};
+  if(!L.t&&!L.o&&!L.a)return suggestDiff(false);
+  const b=$('#diffBtn'),lbl=b.innerHTML,cls=S.classes[S.cur],box=$('#f_differentiation'),cur=box.value.trim();b.disabled=true;b.innerHTML='<span class="spin"></span> Thinking…';
+  try{const t=(await sample(`You are an experienced New Jersey teacher who co-teaches with a special-education teacher. Suggest 3 or 4 specific differentiation strategies or modifications for this lesson: one for students who need extra support (including IEP/504), one for English language learners, one enrichment for advanced students, and optionally one accommodation for the assessment. Make each concrete and tied to this lesson's content, in one or two sentences.${cur?'\nDo not repeat these existing ideas:\n'+cur:''}
+Class: ${cls.name} ${cls.subject||''}
+Lesson: ${L.t}
+Objectives: ${L.o}
+Activities: ${L.a.slice(0,3000)}
+Assessment: ${L.s}
+Reply with only the lines, each starting "- Support: ", "- English learners: ", "- Enrichment: " or "- Accommodations: ". No other text.`)).text;
+    const lines=t.split('\n').map(x=>x.trim().replace(/^[*•]\s*/,'- ')).filter(x=>/^- \S/.test(x));if(!lines.length)throw new Error('empty');
+    undo=snap();box.value=(cur?cur+'\n':'')+lines.join('\n');touch();box.style.height='auto';box.style.height=Math.min(box.scrollHeight+4,520)+'px';
+    showUndo(`Added ${lines.length} AI-suggested differentiation ideas for this lesson. Edit them to fit your students, or tap Suggest ideas again for different ones.`)}
+  catch(e){console.warn('AI diff failed',e);suggestDiff(false)}
+  b.disabled=false;b.innerHTML=lbl;
+}
 /* ---------- PDF extraction ---------- */
 const STD_RE=/\b(?:NJSLS[-\s]?[A-Z]*\s*)?(?:[A-Z]{1,4}\.(?:K|\d{1,2})\.\d{1,2}[A-Za-z]?(?:\.[A-Za-z0-9]+)*|(?:K|\d{1,2})\.[A-Z]{1,4}(?:\.[A-Z])?\.\d{1,2}[a-z]?|\d\.\d\.(?:\d{1,2}|K)\.[A-Za-z]{1,8}\.\d{1,2}|(?:K|\d|MS|HS)-[A-Z]{2,4}\d-\d{1,2}|\d\.\d\.\d{1,2}\.[A-Za-z]+\.?\d*)\b/g;
-const sampleP=Promise.resolve(null); // Claude-powered reading is only available inside Claude; this version matches section headings and dates.
+/* ---------- AI (Gemini through Firebase AI Logic, free tier; App Check limits it to this site) ---------- */
+const FB_CFG={apiKey:"AIzaSyCs4wkLzmLlwQusnjc7k_CT0A6H_p_sSoU",authDomain:"project-ta-6d066.firebaseapp.com",projectId:"project-ta-6d066",storageBucket:"project-ta-6d066.firebasestorage.app",messagingSenderId:"138989751486",appId:"1:138989751486:web:36c9c1a4b94630a1b862ef"};
+const AI_SITE_KEY='6LemKEouAAAAADsp0uWE_YbARDdbo9EEt6sGtkgr',AI_MODELS=['gemini-3.8-flash','gemini-3.5-flash-lite'];
+const sampleP=(async()=>{
+  if(location.hostname!=='mrubenstein6192.github.io')return null;
+  try{const B='https://www.gstatic.com/firebasejs/13.4.0/';
+    const [{initializeApp},ac,ai]=await Promise.all([import(B+'firebase-app.js'),import(B+'firebase-app-check.js'),import(B+'firebase-ai.js')]);
+    const app=initializeApp(FB_CFG);
+    ac.initializeAppCheck(app,{provider:new ac.ReCaptchaEnterpriseProvider(AI_SITE_KEY),isTokenAutoRefreshEnabled:true});
+    const A=ai.getAI(app,{backend:new ai.GoogleAIBackend()});
+    const toPart=b=>new Promise(r=>{const fr=new FileReader();fr.onload=()=>r({inlineData:{mimeType:b.type||'image/jpeg',data:String(fr.result).split(',')[1]}});fr.readAsDataURL(b)});
+    async function run(prompt,opts={},json=false){
+      const parts=[{text:typeof prompt==='string'?prompt:prompt.map(m=>m.content).join('\n\n')}];
+      for(const b of opts.images||[])parts.push(await toPart(b));
+      let last;for(const m of AI_MODELS){try{
+        const r=await ai.getGenerativeModel(A,{model:m,generationConfig:json?{responseMimeType:'application/json',temperature:.2}:{temperature:.5}}).generateContent(parts);
+        const t=r.response.text();if(t&&t.trim())return t}catch(e){last=e;console.warn('AI',m,e?.message||e)}}
+      throw last||new Error('No AI response');}
+    const s=async(p,o)=>({text:await run(p,o)});
+    s.json=async(p,o)=>{const t=await run(p,o,true);try{return JSON.parse(t)}catch(e){const m=t.match(/\{[\s\S]*\}/);return m?JSON.parse(m[0]):null}};
+    s.limits=async()=>({images:{maxCount:6}});
+    return s;
+  }catch(e){console.warn('AI unavailable',e);return null}
+})();
 const within=(p,ms)=>Promise.race([p,new Promise(r=>setTimeout(()=>r(null),ms))]);
 async function pdfText(file){
   const lib=window.pdfjsLib;if(!lib)throw new Error('The PDF reader did not load. Check your connection and try again.');
@@ -822,10 +863,10 @@ async function aiExtract(sample,text,cls){
 Class: ${cls.name}${cls.subject?' ('+cls.subject+')':''}.
 Read the document text below and return ONLY a JSON object with these string keys:
 "title" (short lesson title), "objectives", "standards", "materials", "activities", "assessment", "differentiation".
-Rules: use the document's own content, condensed into clear teacher-ready bullet lines (each line starting with "- "). For "standards", list New Jersey Student Learning Standards (NJSLS) codes with a short description, one per line; keep any codes the document gives (Common Core-aligned codes count as NJSLS). If the document names no standard, infer the most likely NJSLS codes and end that line with " (suggested)". For "activities", keep the order and timings. If a section is truly absent, use an empty string. Do not invent materials or assessments not implied by the document.
+Rules: summarize — do not copy word for word. Use the document's own content, condensed into short, clear, teacher-ready bullet lines (each line starting with "- "); fix broken line wraps and stray symbols from the PDF. Objectives: 1–4 bullets starting with a verb. Materials: a short item list. For "standards", list New Jersey Student Learning Standards (NJSLS) codes with a short description, one per line; keep any codes the document gives (Common Core-aligned codes count as NJSLS). If the document names no standard, infer the most likely NJSLS codes and end that line with " (suggested)". For "activities", keep the order and timings, one bullet per step like "- Do Now (5 min): …". For "differentiation": summarize the document's own differentiation; if it has none, write 2–4 specific ideas that fit this lesson (support/IEP-504, English learners, enrichment), each line starting "- Suggested: ". If any other section is truly absent, use an empty string. Do not invent materials or assessments not implied by the document.
 DOCUMENT:
 """${text.slice(0,45000)}"""`;
-  return await sample.json(prompt,{modelTier:'default'});
+  return await sample.json(prompt);
 }
 async function handlePdf(file){
   if(!S.open)return;const msg=$('#pdfMsg');
@@ -835,20 +876,21 @@ async function handlePdf(file){
   if(text.replace(/\s/g,'').length<40){msg.textContent='This PDF has no readable text (it may be a scanned image). Try exporting it again as a text PDF.';return}
   const cls=S.classes[S.cur];let r=null,how='';
   const sample=await within(sampleP,6000);
-  if(sample){msg.innerHTML='<span class="spin"></span> Pulling out objectives, standards and activities…';
-    try{const v=await aiExtract(sample,text,cls);if(v&&typeof v==='object'){r={};for(const k of ['title',...FIELDS.map(f=>f[0])]){const x=v[k];r[k]=Array.isArray(x)?x.join('\n'):(x==null?'':String(x))}how='with Claude'}}catch(e){if(e?.code==='not_granted')how='';}}
-  let ver=null;
-  if(!r){r=heuristic(text);how='by matching section headings';ver={};
-    for(const [f] of FIELDS){const v=tidyField(f,r[f]);if(v.full)ver[f]=v}
-    r.title=reflow(r.title).map(o=>o.t).join(' ').replace(/^(lesson( plan)?|title|topic)\s*[:\-–]\s*/i,'');}
+  if(sample){msg.innerHTML='<span class="spin"></span> Reading the lesson with AI and summarizing each section…';
+    try{const v=await aiExtract(sample,text,cls);if(v&&typeof v==='object'){r={};for(const k of ['title',...FIELDS.map(f=>f[0])]){const x=v[k];r[k]=(Array.isArray(x)?x.join('\n'):(x==null?'':String(x))).trim()}
+      if(!FIELDS.some(([f])=>r[f]))r=null;else how='with AI'}}catch(e){console.warn('AI extract failed',e)}}
+  const h=heuristic(text),ver={};let aiDiffAdded=false;
+  for(const [f] of FIELDS){const v=tidyField(f,h[f]);if(r){if(r[f])ver[f]={sum:r[f],full:v.full||r[f]};else if(v.full)ver[f]=v}else if(v.full)ver[f]=v}
+  if(r){if(!h.differentiation.trim()&&/Suggested:/i.test(r.differentiation||''))aiDiffAdded=true;}
+  else{r=h;how='by matching section headings';r.title=reflow(r.title).map(o=>o.t).join(' ').replace(/^(lesson( plan)?|title|topic)\s*[:\-–]\s*/i,'');}
   undo=snap();let n=0;const mode=ls.get('lp_pdfMode')||'sum';
   if(r.title&&!$('#f_title').value.trim())$('#f_title').value=r.title.slice(0,140);
-  for(const [f] of FIELDS){const v=ver?(ver[f]?.[mode]||ver[f]?.full||''):(r[f]||'').trim();if(v){$('#f_'+f).value=v;n++}}
+  for(const [f] of FIELDS){const v=ver[f]?.[mode]||ver[f]?.full||'';if(v){$('#f_'+f).value=v;n++}}
   let added=0;if(n&&!$('#f_differentiation').value.trim())added=suggestDiff(true);
   S.open.p.pdfName=file.name;renderChips();touch();
-  const base=n?`Filled ${n} of 6 sections from ${file.name} ${how}.${added?` The PDF had no differentiation, so ${added} suggested ideas were added — check they fit your students.`:''}`:`Couldn't find lesson sections in ${file.name}. Paste or type them below.`;
-  const show=m=>showUndo(base+(n&&ver?(m==='sum'?' Long sections were shortened to key points.':' Showing the full text from the PDF.'):'')+(n?' Review and edit below.':''),
-    n&&ver?{label:m==='sum'?'Show full text':'Show summary',fn:()=>{const to=m==='sum'?'full':'sum';
+  const base=n?`Filled ${n} of 6 sections from ${file.name} ${how}.${added?` The PDF had no differentiation, so ${added} suggested ideas were added — check they fit your students.`:aiDiffAdded?' The PDF had no differentiation, so AI suggested some ideas — check they fit your students.':''}`:`Couldn't find lesson sections in ${file.name}. Paste or type them below.`;
+  const show=m=>showUndo(base+(n?(m==='sum'?' Sections were summarized to key points.':' Showing the full text from the PDF.'):'')+(n?' Review and edit below.':''),
+    n?{label:m==='sum'?'Show full text':'Show summary',fn:()=>{const to=m==='sum'?'full':'sum';
       for(const f in ver){const el=$('#f_'+f);if(el.value===ver[f][m]||!el.value.trim())el.value=ver[f][to]}
       try{ls.set('lp_pdfMode',to)}catch(e){}touch();renderChips();show(to)}}:null);
   show(mode);
@@ -859,7 +901,7 @@ async function suggestStandards(){
   b.disabled=true;b.innerHTML='<span class="spin"></span>';
   try{const t=await sample(`List the 1 to 4 best-matching New Jersey Student Learning Standards (NJSLS, current adopted version) for this lesson. Class: ${cls.name} ${cls.subject||''}. Lesson: ${$('#f_title').value}\nObjectives:\n${obj}\n\nReply with only the lines, each "- CODE: short description". No other text.`,{modelTier:'default'});
     undo=snap();const cur=$('#f_standards').value.trim();$('#f_standards').value=(cur?cur+'\n':'')+t.text.trim();renderChips();touch();showUndo('Standards suggested. Check them against the NJSLS before using.')}
-  catch(e){$('#pdfMsg').textContent=e?.code==='not_granted'?'Suggestions need permission to ask Claude.':'Could not get suggestions right now.'}
+  catch(e){$('#pdfMsg').textContent=e?.code==='not_granted'?'AI suggestions are not available right now.':'Could not get suggestions right now.'}
   b.disabled=false;b.textContent='Suggest from objectives';
 }
 
