@@ -27,7 +27,12 @@ button{cursor:pointer}
 header{background:var(--blue);color:#fff;margin-top:calc(-1*env(safe-area-inset-top,0px));padding-top:calc(env(safe-area-inset-top,0px) + 22px);padding-bottom:18px}
 .hwrap{max-width:1240px;margin:0 auto;display:flex;flex-wrap:wrap;gap:14px 24px;align-items:end;justify-content:space-between}
 .brand h1{font-size:clamp(30px,4.4vw,46px);font-weight:700}
-.brand p{margin:4px 0 0;color:#cfdaf5;font-size:15px}
+.brand p{margin:4px 0 0;color:#cfdaf5;font-size:15px;display:flex;flex-wrap:wrap;align-items:center;gap:4px 10px}
+.namebtn{background:none;border:0;color:#fff;font-weight:600;font-size:14px;text-decoration:underline;text-underline-offset:3px;padding:10px 0;min-height:44px;cursor:pointer}
+.nameform{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:8px}
+.nameform input{min-height:44px;border-radius:10px;border:0;padding:8px 12px;font-size:16px;width:min(320px,100%);color:#18202e;background:#fff}
+.nameform .btn{min-height:44px}
+.nameform .ghost{color:#fff;border-color:rgba(255,255,255,.35)}
 .tabs{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
 .tab{min-height:44px;padding:8px 14px 8px 12px;border-radius:999px;border:2px solid rgba(255,255,255,.28);background:transparent;color:#fff;display:flex;align-items:center;gap:8px;font-weight:600;font-size:15px}
 .tab i{width:12px;height:12px;border-radius:50%;background:var(--c);flex:none}
@@ -143,6 +148,7 @@ dialog p{margin:0;color:var(--mute);font-size:14px}
 .clist i{width:12px;height:12px;border-radius:50%;background:var(--c)}
 .clist b{flex:1}
 
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
 .hright{display:flex;flex-direction:column;align-items:flex-end;gap:10px}
 @media(max-width:600px){.hright{align-items:flex-start}}
 body{margin:0}
@@ -153,7 +159,8 @@ body{margin:0}
 
 <header class="pad">
   <div class="hwrap">
-    <div class="brand"><h1>Lesson planner</h1><p>Plan by month, class by class.</p></div>
+    <div class="brand"><h1 id="pageTitle">Lesson planner</h1><p><span id="pageSub">Plan by month, class by class.</span><button type="button" class="namebtn" id="nameBtn">Add your name</button></p>
+      <form class="nameform" id="nameForm" hidden><label for="nameIn" class="sr">Your name</label><input id="nameIn" type="text" maxlength="60" placeholder="e.g. Ms. Rivera" autocomplete="name"><button class="btn sun" type="submit">Save name</button><button class="btn ghost" type="button" id="nameCancel">Cancel</button></form></div>
     <div class="hright">
     <nav class="tabs" id="tabs" aria-label="Classes"></nav></div>
   </div>
@@ -661,7 +668,7 @@ function exportHTML(){
   const ym=`${S.y}-${pad(S.m+1)}`,events=S.district.events.filter(e=>e.date.startsWith(ym)).map(e=>({date:e.date,title:e.title,closed:!S.dayTypes[e.date]&&isClosed(e,re)}));
   for(const [k,t] of Object.entries(S.dayTypes))if(k.startsWith(ym)&&t!=='regular')events.unshift({date:k,title:typeLabel(t),closed:t==='closed',t:typeClass(t)});
   const data={cls:{name:cls.name,subject:cls.subject||'',color:cls.color},y:S.y,m:S.m,plans,events,fields:FIELDS,made:new Date().toLocaleDateString(undefined,{month:'long',day:'numeric',year:'numeric'})};
-  const title=`${cls.name} · ${MONTHS[S.m]} ${S.y} lesson plans`;
+  const title=`${S.name?S.name+' · ':''}${cls.name} · ${MONTHS[S.m]} ${S.y} lesson plans`;
   const css=`:root{color-scheme:light dark;--bg:light-dark(#fff,#10141d);--ink:light-dark(#18202e,#e8ecf4);--mute:light-dark(#5b6577,#9aa5b8);--line:light-dark(#dfe3ea,#283041);--soft:light-dark(#f3f5f9,#171d29);--card:light-dark(#fff,#141a25);--closed:light-dark(#fff1d6,#33290f);--closedink:light-dark(#8a5a00,#ffd57a);--event:light-dark(#e8eefc,#1c2740);--eventink:light-dark(#1d3f8f,#a9c2ff);--c:${cls.color}}
 *{box-sizing:border-box;min-width:0}body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif}
 header{background:var(--c);color:#fff;padding:22px max(4vw,16px)}h1{margin:0;font-size:clamp(26px,4vw,40px);line-height:1.1}header p{margin:4px 0 0;opacity:.9}
@@ -704,7 +711,7 @@ $('#list').innerHTML=dates.length?dates.map(k=>'<button data-k="'+k+'"><time>'+e
 $('#list').addEventListener('click',e=>{const b=e.target.closest('button');if(b){show(b.dataset.k);$('#panel').scrollIntoView({behavior:'smooth'})}});
 show(dates[0]||key(new Date(D.y,D.m,1)));}`;
   return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${esc(title)}</title><style>${css}</style></head><body>
-<header><h1>${esc(MONTHS[S.m])} ${S.y} lesson plans</h1><p>${esc(cls.name)}${cls.subject?' · '+esc(cls.subject):''}</p></header>
+<header><h1>${esc(MONTHS[S.m])} ${S.y} lesson plans</h1><p>${S.name?esc(S.name)+' · ':''}${esc(cls.name)}${cls.subject?' · '+esc(cls.subject):''}</p></header>
 <div class="wrap"><div><div class="cal" id="cal"></div><p style="color:var(--mute);font-size:13px">Click any date to see its lesson plan.</p></div>
 <section class="panel" id="panel" aria-live="polite"><div class="ph"><h2 id="pdate"></h2><button id="pp" aria-label="Previous lesson">‹</button><button id="pn" aria-label="Next lesson">›</button></div><div class="pb" id="pbody"></div></section></div>
 <section class="list"><h2>All lessons this month</h2><div id="list"></div></section>
@@ -723,7 +730,7 @@ $('#exportBtn').onclick=async()=>{
 /* ---------- backup ---------- */
 let pendingRestore=null;
 $('#backupBtn').onclick=()=>{$('#bConfirm').hidden=true;const lb=ls.get('lastBackup','');$('#bMsg').textContent=lb?'Last backup downloaded '+lb+'.':'No backup downloaded yet.';$('#backupDlg').showModal()};
-$('#bDown').onclick=async()=>{const data={app:'lesson-planner',version:1,saved:new Date().toISOString(),classes:S.classes,plans:S.plans,dayTypes:S.dayTypes,district:S.district,closedWords:S.closedWords};
+$('#bDown').onclick=async()=>{const data={app:'lesson-planner',version:1,saved:new Date().toISOString(),classes:S.classes,plans:S.plans,dayTypes:S.dayTypes,district:S.district,closedWords:S.closedWords,name:S.name||''};
   const d=new Date(),name=`Lesson planner backup ${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}.json`;
   await (await dlP).save({filename:name,data:JSON.stringify(data)});ls.set('lastBackup',d.toLocaleString());$('#bMsg').textContent='Downloaded '+name+'.'};
 $('#bFile').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;
@@ -731,11 +738,25 @@ $('#bFile').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f
     const nC=Object.keys(v.classes||{}).length,nP=Object.keys(v.plans||{}).length;
     $('#bConfirm').hidden=false;$('#bConfirm').innerHTML=`<div class="confirm" role="alertdialog"><b>Replace what's on this device?</b><span>This backup from ${esc(new Date(v.saved).toLocaleString())} has ${nC} ${nC===1?'class':'classes'} and ${nP} lesson ${nP===1?'plan':'plans'}. Everything in the planner on this device now will be replaced. This can't be undone.</span></div><div class="row" style="margin-top:8px"><button type="button" class="btn" id="bNo">Cancel</button><button type="button" class="btn dangerfill" id="bYes">Yes, restore</button></div>`;
     $('#bNo').onclick=()=>{pendingRestore=null;$('#bConfirm').hidden=true};
-    $('#bYes').onclick=()=>{const v=pendingRestore;S.classes=v.classes||{};S.plans=v.plans||{};S.dayTypes=v.dayTypes||{};S.district=v.district||{events:[],name:'',imported:''};S.closedWords=v.closedWords||DEF_CLOSED;
+    $('#bYes').onclick=()=>{const v=pendingRestore;S.classes=v.classes||{};S.plans=v.plans||{};S.dayTypes=v.dayTypes||{};S.district=v.district||{events:[],name:'',imported:''};S.closedWords=v.closedWords||DEF_CLOSED;if(typeof v.name==='string'){S.name=v.name;ls.set('name',S.name);renderName()}
       saveLocal();S.cur=null;pickClass();render();pendingRestore=null;$('#bConfirm').hidden=true;$('#bMsg').textContent='Restored from backup.'}}
   catch{$('#bMsg').textContent='That file isn\'t a lesson planner backup.'}};
 /* ---------- boot ---------- */
 const t=new Date();S.y=t.getFullYear();S.m=t.getMonth();
+/* ---------- teacher name ---------- */
+S.name=ls.get('name','');
+function renderName(){const n=(S.name||'').trim();
+  $('#pageTitle').textContent=n||'Lesson planner';
+  $('#pageSub').textContent=n?'Lesson planner · plan by month, class by class':'Plan by month, class by class.';
+  $('#nameBtn').textContent=n?'Edit name':'Add your name';
+  document.title=n?`${n} · Lesson planner`:'Lesson planner'}
+function openName(){$('#nameIn').value=S.name||'';$('#nameForm').hidden=false;$('#nameBtn').hidden=true;$('#nameIn').focus()}
+function closeName(){$('#nameForm').hidden=true;$('#nameBtn').hidden=false}
+$('#nameBtn').onclick=openName;$('#nameCancel').onclick=closeName;
+$('#nameIn').addEventListener('keydown',e=>{if(e.key==='Escape')closeName()});
+$('#nameForm').addEventListener('submit',e=>{e.preventDefault();S.name=$('#nameIn').value.trim().slice(0,60);ls.set('name',S.name);renderName();closeName();toast(S.name?'Name saved':'Name removed')});
+addEventListener('storage',e=>{if(e.key==='lp_name'){S.name=ls.get('name','');renderName()}});
+renderName();
 loadLocal();pickClass();render();setView(view);setStore(Object.keys(S.classes).length?'Saved on this device':'Everything you enter is saved in this browser on this device');
 }
 </script>
