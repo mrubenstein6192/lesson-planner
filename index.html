@@ -16,6 +16,24 @@
 --danger:light-dark(#b42318,#ff8a80);
 --wk:light-dark(#fdeaea,#2c191c);--wkink:light-dark(#b4403b,#ff9c95);--half:light-dark(#ffeedd,#3a2614);--halfink:light-dark(#b54708,#ffb77a);--del:light-dark(#efe7fb,#271d3a);--delink:light-dark(#6b3fb5,#c9a8ff)}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+:root[data-scheme=teal]{--blue:light-dark(#0f5f63,#0d4f53);--blue2:light-dark(#13848a,#5cc6cb);--sun:#ffb347;--sunink:#3a2200}
+:root[data-scheme=plum]{--blue:light-dark(#5b2a86,#4a226e);--blue2:light-dark(#7d44b3,#c09af0);--sun:#ffd166;--sunink:#3a2a00}
+:root[data-scheme=coral]{--blue:light-dark(#b23a48,#8c2d39);--blue2:light-dark(#c8404f,#ff9aa5);--sun:#ffd166;--sunink:#3a2a00}
+:root[data-scheme=forest]{--blue:light-dark(#2f5d34,#244a29);--blue2:light-dark(#3a7a42,#8fd096);--sun:#f4c542;--sunink:#332800}
+:root[data-scheme=slate]{--blue:light-dark(#2f3a4a,#232c39);--blue2:light-dark(#4a5a70,#a7b7cf);--sun:#7ad1c3;--sunink:#062b26}
+.schemes{display:grid;grid-template-columns:repeat(auto-fill,minmax(120px,1fr));gap:10px}
+.schemes label{position:relative;cursor:pointer}
+.schemes input{position:absolute;opacity:0}
+.schemes span{display:flex;flex-direction:column;gap:8px;border:2px solid var(--line);border-radius:14px;padding:10px;font-weight:600;font-size:14px}
+.schemes i{display:flex;height:34px;border-radius:8px;overflow:hidden}
+.schemes i b{flex:3}.schemes i b+b{flex:1}
+.schemes input:checked+span{border-color:var(--ink);box-shadow:0 0 0 2px var(--ink) inset}
+.schemes input:focus-visible+span{outline:3px solid var(--sun);outline-offset:2px}
+.modes{display:inline-flex;flex-wrap:wrap;border:1px solid var(--line);border-radius:12px;overflow:hidden;align-self:flex-start}
+.modes label{position:relative}.modes input{position:absolute;opacity:0}
+.modes span{display:block;min-height:44px;padding:10px 16px;font-weight:600;font-size:15px;cursor:pointer}
+.modes input:checked+span{background:var(--blue);color:#fff}
+.modes input:focus-visible+span{outline:3px solid var(--sun);outline-offset:-3px}
 *{box-sizing:border-box;min-width:0}[hidden]{display:none!important}
 html,body{height:100%}
 body{background:var(--bg);color:var(--ink);font:16px/1.5 Inter,system-ui,sans-serif;overflow-x:clip}
@@ -30,7 +48,8 @@ header{background:var(--blue);color:#fff;margin-top:calc(-1*env(safe-area-inset-
 .brand p{margin:4px 0 0;color:#cfdaf5;font-size:15px;display:flex;flex-wrap:wrap;align-items:center;gap:4px 10px}
 .namebtn{background:none;border:0;color:#fff;font-weight:600;font-size:14px;text-decoration:underline;text-underline-offset:3px;padding:10px 0;min-height:44px;cursor:pointer}
 .nameform{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:8px}
-.nameform input{min-height:44px;border-radius:10px;border:0;padding:8px 12px;font-size:16px;width:min(320px,100%);color:#18202e;background:#fff}
+.nameform input[type=text]{min-height:44px;border-radius:10px;border:2px solid #fff;padding:8px 12px;font-size:17px;font-weight:600;width:min(320px,100%);color:#18202e;background:#fff;color-scheme:light;caret-color:#18202e}
+.nameform input[type=text]::placeholder{color:#6b7385;font-weight:400}
 .nameform .btn{min-height:44px}
 .nameform .ghost{color:#fff;border-color:rgba(255,255,255,.35)}
 .tabs{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
@@ -180,6 +199,7 @@ body{margin:0}
       <button class="btn" id="districtBtn">District calendar</button>
       <button class="btn" id="classesBtn">Manage classes</button>
       <button class="btn" id="backupBtn">Back up</button>
+      <button class="btn" id="themeBtn">Theme</button>
     </div>
   </div>
   <div class="status">
@@ -221,6 +241,19 @@ body{margin:0}
   <div id="bMsg" class="saved" role="status"></div>
   <div id="bConfirm" hidden></div>
   <div class="row"><button class="btn ghost" value="close">Done</button></div>
+</form></dialog>
+
+<dialog id="themeDlg"><form method="dialog">
+  <h3>Theme</h3>
+  <p>Pick the colors for your planner. This is saved on this device.</p>
+  <div class="schemes" id="schemes" role="radiogroup" aria-label="Color scheme"></div>
+  <div style="font-weight:600;font-size:14px;gap:8px;display:flex;flex-direction:column">Light or dark
+    <div class="modes" role="radiogroup" aria-label="Light or dark">
+      <label><input type="radio" name="mode" value="auto"><span>Match device</span></label>
+      <label><input type="radio" name="mode" value="light"><span>Light</span></label>
+      <label><input type="radio" name="mode" value="dark"><span>Dark</span></label>
+    </div></div>
+  <div class="row"><button class="btn pri" value="close">Done</button></div>
 </form></dialog>
 
 <dialog id="districtDlg"><form method="dialog">
@@ -743,6 +776,17 @@ $('#bFile').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f
   catch{$('#bMsg').textContent='That file isn\'t a lesson planner backup.'}};
 /* ---------- boot ---------- */
 const t=new Date();S.y=t.getFullYear();S.m=t.getMonth();
+/* ---------- theme ---------- */
+const SCHEMES=[['blue','Classic blue','#1d3f8f','#ffc93c'],['teal','Ocean teal','#0f5f63','#ffb347'],['plum','Plum','#5b2a86','#ffd166'],['coral','Coral','#b23a48','#ffd166'],['forest','Forest','#2f5d34','#f4c542'],['slate','Slate','#2f3a4a','#7ad1c3']];
+function applyTheme(){const sc=ls.get('scheme','blue'),md=ls.get('mode','auto'),r=document.documentElement;
+  if(sc==='blue')delete r.dataset.scheme;else r.dataset.scheme=sc;
+  if(md==='auto')delete r.dataset.theme;else r.dataset.theme=md;}
+$('#schemes').innerHTML=SCHEMES.map(([v,l,c1,c2])=>`<label><input type="radio" name="scheme" value="${v}"><span><i><b style="background:${c1}"></b><b style="background:${c2}"></b></i>${l}</span></label>`).join('');
+$('#themeBtn').onclick=()=>{const sc=ls.get('scheme','blue'),md=ls.get('mode','auto');
+  document.querySelectorAll('[name=scheme]').forEach(i=>i.checked=i.value===sc);document.querySelectorAll('[name=mode]').forEach(i=>i.checked=i.value===md);$('#themeDlg').showModal()};
+$('#themeDlg').addEventListener('change',e=>{if(e.target.name==='scheme')ls.set('scheme',e.target.value);if(e.target.name==='mode')ls.set('mode',e.target.value);applyTheme()});
+addEventListener('storage',e=>{if(e.key==='lp_scheme'||e.key==='lp_mode')applyTheme()});
+applyTheme();
 /* ---------- teacher name ---------- */
 S.name=ls.get('name','');
 function renderName(){const n=(S.name||'').trim();
