@@ -218,6 +218,22 @@ body{margin:0}
  body.obsmode #obs .doc h2{break-after:avoid}body.obsmode #obs .doc tr,body.obsmode #obs .doc .box{break-inside:avoid}
  body.obsmode #obs .doc .fill{background:none}body.obsmode #obs .doc .np{display:none}
  @page{margin:0.6in}}
+
+/* sharing */
+.shr{display:inline-block;margin-left:6px;font-size:11px;font-weight:600;padding:1px 6px;border-radius:999px;background:color-mix(in srgb,currentColor 14%,transparent);vertical-align:middle}
+.rvb{display:block;margin-top:2px;font-size:11px;font-weight:700;border-radius:6px;padding:1px 6px;background:var(--sun);color:var(--sunink);width:max-content;max-width:100%}
+.rvb.mine{background:var(--event);color:var(--eventink)}
+.rvnote{background:var(--event);color:var(--eventink);border-radius:12px;padding:10px 14px;margin-bottom:12px;font-size:14px}
+.rvw{border:2px solid var(--sun);border-radius:14px;padding:12px 14px;margin-bottom:14px;background:color-mix(in srgb,var(--sun) 8%,var(--card))}
+.rvw h3{font-size:17px;margin:0 0 2px}.rvw p{margin:0 0 8px}
+.rvf{display:flex;gap:10px;align-items:flex-start;border-top:1px solid var(--line);padding:8px 0;font-size:14px}
+.rvf input{width:20px;height:20px;margin-top:2px;flex:none}.rvf>span{display:flex;flex-direction:column;gap:4px;min-width:0;flex:1}
+.rvf .warn{color:var(--danger);font-style:normal;font-size:13px}
+.dfx{display:block;border:1px solid var(--line);border-radius:8px;padding:6px 8px;background:var(--card);font-size:13.5px;white-space:pre-wrap;overflow-wrap:anywhere}
+.ln{display:block}.ln.del{background:light-dark(#fde8e7,#3a1d1c);color:light-dark(#9b1c14,#ffb4ad);text-decoration:line-through}.ln.ins{background:light-dark(#e3f6e8,#173222);color:light-dark(#18622f,#9de2b0)}
+.shl{list-style:none;padding:0;margin:8px 0;display:flex;flex-direction:column;gap:6px}.shl li{display:flex;flex-wrap:wrap;gap:8px;align-items:center;border:1px solid var(--line);border-radius:10px;padding:8px 10px}.shl li>span{flex:1 1 180px;overflow-wrap:anywhere}.shl select{width:auto}
+.shadd{display:flex;flex-wrap:wrap;gap:10px;align-items:flex-end}.shadd .f{margin:0}
+.linkbtn{background:none;border:0;padding:0;font:inherit;color:var(--blue2);text-decoration:underline;cursor:pointer}
 </style>
 </head>
 <body>
@@ -282,6 +298,8 @@ body{margin:0}
   <div class="row"><button class="btn pri" type="button" id="mAdd">Add a class</button><button class="btn ghost" value="close">Done</button></div>
 </form></dialog>
 
+<dialog id="shareDlg"><form method="dialog"><div id="shareBody"></div><div class="row"><button class="btn ghost" value="close">Done</button></div></form></dialog>
+
 <dialog id="backupDlg"><form method="dialog">
   <h3>Back up and restore</h3>
   <p>Your plans are kept only in this browser on this device. Clearing your browsing data, using a private window or switching computers will leave them behind, so download a backup now and then. A backup is also how you move your plans to another computer or browser.</p>
@@ -338,18 +356,223 @@ const DEF_CLOSED='closed,no school,holiday,recess,break,vacation,dismissal for s
 /* ---------- state + storage ---------- */
 const S={dayTypes:{},classes:{},plans:{},district:{events:[],name:'',imported:''},closedWords:DEF_CLOSED,cur:null,y:0,m:0,open:null};
 const ls={get(k,d){try{const v=localStorage.getItem('lp_'+k);return v?JSON.parse(v):d}catch{return d}},set(k,v){try{localStorage.setItem('lp_'+k,JSON.stringify(v))}catch{}}};
-let db=null,base='';
-const pending={};
-function write(kind,id,data){ // kind: classes|plans|settings
-  if(!db){saveLocal();return}
-  const path=`${base}/${kind}/${id}`;
-  const p=pending[path]||(pending[path]={busy:false,next:undefined});
-  p.next=data; if(p.busy)return;
-  (async()=>{p.busy=true;while(p.next!==undefined){const d=p.next;p.next=undefined;
-    try{d===null?await db.doc(path).delete():await db.doc(path).set(d);setStore('Saved to your account')}catch(e){setStore('Could not save — '+(e?.message||'try again'))}}
-    p.busy=false})();
+function write(kind,id,data){ // kind: classes|plans|settings — always kept on this device; shared classes also go to the cloud
+  saveLocal();
+  if(kind==='plans'){const i=id.indexOf('_'),cid=id.slice(0,i),date=id.slice(i+1);if(isOwnerCls(cid))pushPlan(cid,date,data&&{...data,updatedBy:myName()})}
+  if(kind==='classes'&&data&&isOwnerCls(id)&&CLOUD.user){const f=CLOUD.sdk;f.updateDoc(f.doc(CLOUD.db,'lp_classes',id),{name:data.name,subject:data.subject||'',color:data.color}).catch(cloudErr)}
 }
 function setStore(t){$('#store').textContent=t}
+/* ---------- shared classes: Google sign-in + Firestore (only classes you share leave this device) ---------- */
+const CLOUD={sdk:null,user:null,db:null,auth:null,unsubs:[],planUnsub:{},propUnsub:{},props:{},first:{},cloudKeys:{},started:false,startP:null};
+const isShared=cid=>!!S.classes[cid]?.shared;
+const isOwnerCls=cid=>S.classes[cid]?.shared?.owner===true;
+const isCollab=cid=>!!S.classes[cid]?.shared&&S.classes[cid].shared.owner!==true;
+const canEditCls=cid=>!isCollab(cid)||S.classes[cid].shared.role==='edit';
+const myName=()=>(S.name||'').trim()||CLOUD.user?.displayName||CLOUD.user?.email||'';
+const nowIso=()=>new Date().toISOString();
+const when=iso=>{try{return new Date(iso).toLocaleString(undefined,{month:'short',day:'numeric',hour:'numeric',minute:'2-digit'})}catch{return ''}};
+const PKEYS=()=>['title',...FIELDS.map(f=>f[0]),'status','reflection'];
+const planFields=p=>{const o={};for(const k of PKEYS())o[k]=(p&&p[k])||'';return o};
+const myProposal=(cid,date)=>(CLOUD.props[cid]||[]).find(x=>x.date===date&&x.by===CLOUD.user?.uid);
+function cloudErr(e){console.warn('Sharing',e);const c=e?.code||'';
+  toast(c.includes('permission-denied')?'Sharing: you don\'t have permission to do that.':c.includes('unavailable')||c.includes('network')?'Sharing is offline right now. Your work is kept on this device.':'Sharing problem: '+(e?.message||'try again'))}
+async function loadSdk(){
+  if(CLOUD.sdk)return CLOUD.sdk;
+  if(location.protocol==='file:'&&window.__lpFakeSdk){CLOUD.sdk=window.__lpFakeSdk;return CLOUD.sdk}
+  const base=await fbBaseP;if(!base)throw new Error('Sharing works on the online lesson planner.');
+  const [au,fs]=await Promise.all([import(base.B+'firebase-auth.js'),import(base.B+'firebase-firestore.js')]);
+  CLOUD.sdk={...au,...fs,app:base.app};return CLOUD.sdk;
+}
+function startCloud(){
+  if(CLOUD.startP)return CLOUD.startP;
+  CLOUD.startP=(async()=>{const f=await loadSdk();CLOUD.auth=f.getAuth(f.app);CLOUD.db=f.getFirestore(f.app);
+    await new Promise(r=>{let first=true;f.onAuthStateChanged(CLOUD.auth,u=>{onUser(u);if(first){first=false;r()}})})})();
+  CLOUD.startP.catch(e=>{console.warn(e);CLOUD.startP=null});
+  return CLOUD.startP;
+}
+async function signIn(){
+  try{await startCloud();const f=CLOUD.sdk,pr=new f.GoogleAuthProvider();pr.setCustomParameters?.({prompt:'select_account'});
+    try{await f.signInWithPopup(CLOUD.auth,pr)}catch(e){if(/popup-blocked|operation-not-supported/.test(e?.code||'')&&f.signInWithRedirect)return f.signInWithRedirect(CLOUD.auth,pr);if(!/popup-closed|cancelled-popup/.test(e?.code||''))throw e}}
+  catch(e){cloudErr(e)}
+}
+async function signOutNow(){try{await CLOUD.sdk?.signOut(CLOUD.auth);ls.set('cloud',false)}catch(e){cloudErr(e)}}
+function stopListeners(){for(const u of CLOUD.unsubs)try{u()}catch{};CLOUD.unsubs=[];for(const id of Object.keys(CLOUD.planUnsub))unwatch(id)}
+function unwatch(cid){try{CLOUD.planUnsub[cid]?.()}catch{};try{CLOUD.propUnsub[cid]?.()}catch{};delete CLOUD.planUnsub[cid];delete CLOUD.propUnsub[cid];delete CLOUD.props[cid];delete CLOUD.first[cid]}
+function dropCollabClass(id){delete S.classes[id];for(const k of Object.keys(S.plans))if(k.startsWith(id+'_'))delete S.plans[k];if(S.cur===id){S.cur=null;if(S.open)shut()}}
+function onUser(u){
+  stopListeners();CLOUD.user=u||null;renderShareIfOpen();
+  if(!u){for(const [id,c] of Object.entries(S.classes))if(c.shared&&!c.shared.owner)dropCollabClass(id);CLOUD.props={};saveLocal();render();return}
+  ls.set('cloud',true);
+  const f=CLOUD.sdk,email=(u.email||'').toLowerCase(),col=f.collection(CLOUD.db,'lp_classes'),seen={own:null,mem:null};
+  const handle=(w,qs)=>{seen[w]=qs.docs.map(d=>({id:d.id,...d.data()}));if(seen.own&&seen.mem)applyClassDocs([...seen.own,...seen.mem])};
+  CLOUD.unsubs.push(f.onSnapshot(f.query(col,f.where('owner','==',u.uid)),qs=>handle('own',qs),cloudErr));
+  CLOUD.unsubs.push(f.onSnapshot(f.query(col,f.where('memberEmails','array-contains',email)),qs=>handle('mem',qs),cloudErr));
+}
+function applyClassDocs(list){
+  const u=CLOUD.user;if(!u)return;const email=(u.email||'').toLowerCase(),ids=new Set();
+  for(const c of list){if(ids.has(c.id))continue;ids.add(c.id);
+    const owner=c.owner===u.uid,local=S.classes[c.id],role=owner?'owner':((c.members||{})[email]||'view');
+    if(!owner&&local&&!local.shared)continue; // never overwrite one of my own local classes
+    const was=local?.shared;
+    S.classes[c.id]={...(local||{}),id:c.id,name:c.name||'Shared class',subject:c.subject||'',color:c.color||COLORS[0],order:local?.order||c.order||Date.now(),
+      shared:{owner,uid:c.owner,ownerName:c.ownerName||'',ownerEmail:c.ownerEmail||'',role,members:c.members||{}}};
+    if(!was&&!owner)toast(`${c.ownerName||c.ownerEmail} shared "${c.name}" with you`);
+    if(was&&!owner&&was.role!==role&&CLOUD.planUnsub[c.id])unwatch(c.id);
+    if(!CLOUD.planUnsub[c.id])watchClass(c.id);
+  }
+  for(const [id,c] of Object.entries(S.classes))if(c.shared&&!ids.has(id)){
+    unwatch(id);
+    if(c.shared.owner){if(c.shared.uid===u.uid)delete c.shared}
+    else{toast(`"${c.name}" is no longer shared with you`);dropCollabClass(id)}}
+  saveLocal();render();if(S.open&&!view)refreshReview();renderShareIfOpen();
+}
+function cleanPlan(p){const o={cls:p.cls,date:p.date,pdfName:p.pdfName||'',updated:p.updated||nowIso(),updatedBy:p.updatedBy||myName()};for(const k of PKEYS())o[k]=p[k]||'';return o}
+function pushPlan(cid,date,p){const f=CLOUD.sdk;if(!f||!CLOUD.user||!isOwnerCls(cid))return;
+  const ref=f.doc(CLOUD.db,'lp_classes',cid,'plans',date);(p?f.setDoc(ref,cleanPlan({...p,cls:cid,date})):f.deleteDoc(ref)).catch(cloudErr)}
+function pushWholeClass(cid,prevKeys){if(!CLOUD.user||!isOwnerCls(cid))return;
+  const now=new Set(Object.keys(S.plans).filter(k=>k.startsWith(cid+'_')));
+  for(const k of prevKeys||[])if(!now.has(k))pushPlan(cid,k.slice(cid.length+1),null);
+  for(const k of now)pushPlan(cid,k.slice(cid.length+1),S.plans[k])}
+function watchClass(cid){
+  const f=CLOUD.sdk,u=CLOUD.user,owner=isOwnerCls(cid);
+  CLOUD.planUnsub[cid]=f.onSnapshot(f.collection(CLOUD.db,'lp_classes',cid,'plans'),qs=>{
+    const cloud={};qs.docs.forEach(d=>cloud[d.id]=d.data());
+    if(owner&&!CLOUD.first[cid]){CLOUD.first[cid]=true; // first sync on this device: newest copy of each day wins
+      for(const [k,p] of Object.entries(S.plans)){if(!k.startsWith(cid+'_'))continue;const date=k.slice(cid.length+1),c=cloud[date];if(!c||(p.updated||'')>(c.updated||''))pushPlan(cid,date,p)}
+      for(const [date,c] of Object.entries(cloud)){const k=cid+'_'+date,l=S.plans[k];if(!l||(c.updated||'')>(l.updated||''))S.plans[k]={...c,cls:cid,date}}
+    }else{
+      for(const k of Object.keys(S.plans))if(k.startsWith(cid+'_')&&!(k.slice(cid.length+1) in cloud))delete S.plans[k];
+      for(const [date,c] of Object.entries(cloud))S.plans[cid+'_'+date]={...c,cls:cid,date};
+    }
+    saveLocal();render();if(S.open&&S.cur===cid&&!S.open.dirty)footBar();
+  },cloudErr);
+  const pc=f.collection(CLOUD.db,'lp_classes',cid,'proposals');
+  CLOUD.propUnsub[cid]=f.onSnapshot(owner?pc:f.query(pc,f.where('by','==',u.uid)),qs=>{
+    const list=qs.docs.map(d=>({id:d.id,...d.data()}));
+    if(!owner)for(const pr of list)if(pr.status&&pr.status!=='pending'){
+      const n=(pr.fields||[]).length,tot=PKEYS().filter(k=>(pr.plan?.[k]||'')!==(pr.base?.[k]||'')).length;
+      toast(`${S.classes[cid]?.shared?.ownerName||'The owner'} ${pr.status==='accepted'?(n&&n<tot?`accepted ${n} of ${tot} of your changes`:'accepted your changes'):'didn\'t accept your changes'} for ${fmtDay(pr.date)} (${S.classes[cid]?.name||''}).`);
+      f.deleteDoc(f.doc(CLOUD.db,'lp_classes',cid,'proposals',pr.id)).catch(()=>{})}
+    CLOUD.props[cid]=list.filter(p=>p.status==='pending');render();
+    if(S.open&&S.cur===cid&&!view)refreshReview();
+  },cloudErr);
+}
+async function shareClass(cid){
+  const f=CLOUD.sdk,u=CLOUD.user,c=S.classes[cid];
+  await f.setDoc(f.doc(CLOUD.db,'lp_classes',cid),{name:c.name,subject:c.subject||'',color:c.color,order:c.order||0,owner:u.uid,ownerEmail:(u.email||'').toLowerCase(),ownerName:myName(),members:{},memberEmails:[],created:nowIso()});
+  c.shared={owner:true,uid:u.uid,ownerName:myName(),ownerEmail:(u.email||'').toLowerCase(),role:'owner',members:{}};saveLocal();
+  const plans=Object.entries(S.plans).filter(([k])=>k.startsWith(cid+'_'));
+  for(let i=0;i<plans.length;i+=400){const b=f.writeBatch(CLOUD.db);for(const [k,p] of plans.slice(i,i+400)){const date=k.slice(cid.length+1);b.set(f.doc(CLOUD.db,'lp_classes',cid,'plans',date),cleanPlan({...p,cls:cid,date}))}await b.commit()}
+  CLOUD.first[cid]=true;
+}
+async function setMembers(cid,members){const f=CLOUD.sdk;
+  await f.updateDoc(f.doc(CLOUD.db,'lp_classes',cid),{members,memberEmails:Object.keys(members),ownerName:myName()});
+  S.classes[cid].shared.members=members;saveLocal()}
+async function stopSharing(cid,quiet){
+  const f=CLOUD.sdk;if(!f||!CLOUD.user){if(S.classes[cid])delete S.classes[cid].shared;saveLocal();return}
+  try{unwatch(cid);
+    for(const sub of ['plans','proposals']){const qs=await f.getDocs(f.collection(CLOUD.db,'lp_classes',cid,sub));const b=f.writeBatch(CLOUD.db);qs.docs.forEach(d=>b.delete(d.ref||f.doc(CLOUD.db,'lp_classes',cid,sub,d.id)));await b.commit()}
+    await f.deleteDoc(f.doc(CLOUD.db,'lp_classes',cid));
+    if(S.classes[cid])delete S.classes[cid].shared;saveLocal();render();if(!quiet)toast('Stopped sharing. Your plans stay on this device.')}
+  catch(e){cloudErr(e)}
+}
+async function leaveClass(cid){
+  const f=CLOUD.sdk,email=(CLOUD.user?.email||'').toLowerCase(),c=S.classes[cid];if(!f||!c)return;
+  try{const m={...(c.shared.members||{})};delete m[email];
+    await f.updateDoc(f.doc(CLOUD.db,'lp_classes',cid),{members:m,memberEmails:Object.keys(m)});
+    unwatch(cid);dropCollabClass(cid);saveLocal();render();toast(`You left "${c.name}"`)}
+  catch(e){cloudErr(e)}
+}
+function proposeFromEditor(){
+  const cid=S.cur,date=S.open.date,id=S.open.id,f=CLOUD.sdk,u=CLOUD.user;
+  if(!u||!f){toast('Sign in to send your changes.');return}
+  const plan=snap(),base=S.open.base||planFields(S.plans[id]);
+  if(PKEYS().every(k=>(plan[k]||'')===(base[k]||''))){S.open.dirty=false;draft.del(id);toast('No changes to send.');return}
+  const pr={date,plan,base,by:u.uid,byEmail:(u.email||'').toLowerCase(),byName:myName(),at:nowIso(),status:'pending'};
+  const list=(CLOUD.props[cid]||[]).filter(x=>!(x.date===date&&x.by===u.uid));list.push({id:date+'_'+u.uid,...pr});CLOUD.props[cid]=list;
+  f.setDoc(f.doc(CLOUD.db,'lp_classes',cid,'proposals',date+'_'+u.uid),pr).then(()=>toast(`Sent to ${S.classes[cid]?.shared?.ownerName||'the class owner'} for review.`)).catch(cloudErr);
+  S.open.dirty=false;draft.del(id);render();
+}
+async function withdrawProposal(){const cid=S.cur,mine=myProposal(cid,S.open.date),f=CLOUD.sdk;if(!mine)return;
+  try{await f.deleteDoc(f.doc(CLOUD.db,'lp_classes',cid,'proposals',mine.id));CLOUD.props[cid]=(CLOUD.props[cid]||[]).filter(x=>x.id!==mine.id);draft.del(S.open.id);S.open.dirty=false;openDay(S.open.date);toast('Suggestion withdrawn')}catch(e){cloudErr(e)}}
+const FLAB=()=>[['title','Lesson title'],...FIELDS.map(([f,l])=>[f,l]),['status','How the lesson went'],['reflection','Reflection notes']];
+function showVal(f,v){return f==='status'?(STATUS[v]?.[0]||'Not yet'):v}
+function diffHTML(a,b){
+  const A=String(a).split('\n'),B=String(b).split('\n'),n=A.length,m=B.length;
+  if(n*m>40000)return `<del>${esc(a)}</del><ins>${esc(b)}</ins>`;
+  const L=Array.from({length:n+1},()=>new Int16Array(m+1));
+  for(let i=n-1;i>=0;i--)for(let j=m-1;j>=0;j--)L[i][j]=A[i]===B[j]?L[i+1][j+1]+1:Math.max(L[i+1][j],L[i][j+1]);
+  let i=0,j=0,h='';const line=(t,c)=>`<span class="ln ${c}">${esc(t)||'&nbsp;'}</span>`;
+  while(i<n&&j<m){if(A[i]===B[j]){h+=line(A[i],'eq');i++;j++}else if(L[i+1][j]>=L[i][j+1])h+=line(A[i++],'del');else h+=line(B[j++],'ins')}
+  while(i<n)h+=line(A[i++],'del');while(j<m)h+=line(B[j++],'ins');return h;
+}
+function refreshReview(){
+  const box=$('#review');if(!box||!S.open)return;const cid=S.cur;
+  if(isCollab(cid)){const sh=S.classes[cid].shared,mine=myProposal(cid,S.open.date);
+    box.innerHTML=`<div class="rvnote"><b>Shared by ${esc(sh.ownerName||sh.ownerEmail)}.</b> ${CLOUD.user?'When you save, your edits are sent as suggestions for them to accept or reject.':'Sign in to suggest changes.'}${mine?`<br>You suggested changes ${esc(when(mine.at))}. They haven't been reviewed yet, so the form shows your version. Saving again updates your suggestion. <button type="button" class="btn ghost" id="rvWithdraw" style="min-height:34px;padding:2px 10px;font-size:13px">Withdraw suggestion</button>`:''}</div>`;
+    if($('#rvWithdraw'))$('#rvWithdraw').onclick=withdrawProposal;return}
+  if(!isOwnerCls(cid)){box.innerHTML='';return}
+  const list=(CLOUD.props[cid]||[]).filter(x=>x.date===S.open.date);
+  if(!list.length){box.innerHTML='';return}
+  const cur=planFields(S.plans[S.open.id]);
+  box.innerHTML=list.map(pr=>{const pl=pr.plan||{},bs=pr.base||{},ch=FLAB().filter(([f])=>(pl[f]||'')!==(bs[f]||''));
+    return `<section class="rvw" data-pid="${esc(pr.id)}"><h3>${esc(pr.byName||pr.byEmail)} suggested changes</h3><p class="saved">${esc(when(pr.at))} · <span class="ln del" style="display:inline">removed</span> <span class="ln ins" style="display:inline">added</span> · Untick anything you don't want, then accept.</p>
+      ${ch.length?ch.map(([f,l])=>`<label class="rvf"><input type="checkbox" checked data-f="${f}"><span><b>${esc(l)}</b>${(cur[f]||'')!==(bs[f]||'')?'<em class="warn">You changed this section after they started. Accepting replaces your version.</em>':''}<span class="dfx">${diffHTML(showVal(f,cur[f]||''),showVal(f,pl[f]||''))}</span></span></label>`).join(''):'<p>Their version matches the current plan.</p>'}
+      <div class="row"><button type="button" class="btn pri" data-acc>Accept selected</button><button type="button" class="btn ghost danger" data-rej>Reject all</button></div></section>`}).join('');
+}
+async function decide(pid,accept){
+  const cid=S.cur,pr=(CLOUD.props[cid]||[]).find(x=>x.id===pid),f=CLOUD.sdk;if(!pr||!f)return;
+  if(S.open.dirty){toast('Save or discard your own edits to this plan first.');return}
+  const sec=[...document.querySelectorAll('.rvw')].find(e=>e.dataset.pid===pid);
+  const fields=accept&&sec?[...sec.querySelectorAll('input[data-f]:checked')].map(i=>i.dataset.f):[];
+  try{
+    if(fields.length){const id=cid+'_'+pr.date,np={...(S.plans[id]||{}),cls:cid,date:pr.date};for(const k of fields)np[k]=pr.plan?.[k]||'';np.updated=nowIso();
+      if(hasContent(np)){S.plans[id]=np;saveLocal();pushPlan(cid,pr.date,{...np,updatedBy:pr.byName||pr.byEmail})}}
+    await f.updateDoc(f.doc(CLOUD.db,'lp_classes',cid,'proposals',pid),{status:fields.length?'accepted':'rejected',fields,reviewedAt:nowIso(),reviewer:myName()});
+    CLOUD.props[cid]=(CLOUD.props[cid]||[]).filter(x=>x.id!==pid);render();openDay(S.open.date);
+    toast(fields.length?`Accepted ${fields.length} change${fields.length===1?'':'s'} from ${pr.byName||pr.byEmail}.`:'Suggestion rejected.');
+  }catch(e){cloudErr(e)}
+}
+document.addEventListener('click',e=>{const a=e.target.closest('[data-acc],[data-rej]');if(!a||!S.open)return;const sec=a.closest('.rvw');if(sec)decide(sec.dataset.pid,a.hasAttribute('data-acc'))});
+/* share dialog */
+let shareFor=null,shareNote='';
+function renderShareIfOpen(){if($('#shareDlg')?.open)renderShare()}
+function openShare(cid){shareFor=cid;shareNote='';renderShare();$('#shareDlg').showModal();startCloud().then(()=>renderShare()).catch(e=>{$('#shareBody').innerHTML=`<h3>Sharing</h3><p>${esc(e.message||'Sharing is not available here.')}</p>`})}
+function renderShare(){
+  const b=$('#shareBody'),u=CLOUD.user,cid=shareFor,c=cid&&S.classes[cid];if(!b)return;
+  const acct=u?`<p class="saved">Signed in as <b>${esc(u.email)}</b> <button type="button" class="btn ghost" id="shOut" style="min-height:34px;padding:2px 10px;font-size:13px">Sign out</button></p>`:'';
+  if(!u){b.innerHTML=`<h3>${c?'Share '+esc(c.name):'Sign in for sharing'}</h3><p>Sign in with Google to share a class with a co-teacher, or to see classes shared with you. Only classes you share leave this device. Everything else stays here.</p>
+    <div class="row"><button type="button" class="btn pri" id="shIn">Sign in with Google</button></div>`;$('#shIn').onclick=signIn;return}
+  if(!c){const mine=Object.values(S.classes).filter(x=>x.shared);b.innerHTML=`<h3>Sharing</h3>${acct}${mine.length?'<ul class="shl">'+mine.map(x=>`<li><b>${esc(x.name)}</b> — ${x.shared.owner?'you share it with '+(Object.keys(x.shared.members||{}).length||'no one yet'):'shared by '+esc(x.shared.ownerName||x.shared.ownerEmail)}</li>`).join('')+'</ul>':'<p>No shared classes yet. To share one, open <b>Manage classes</b> and choose <b>Share</b>.</p>'}`;wireShareAcct();return}
+  if(isCollab(cid)){const sh=c.shared;b.innerHTML=`<h3>${esc(c.name)}</h3>${acct}<p>Shared with you by <b>${esc(sh.ownerName||sh.ownerEmail)}</b>. You can ${sh.role==='edit'?'<b>suggest changes</b>. They accept or reject each one':'<b>view</b> the plans'}.</p>
+    <div class="row"><button type="button" class="btn ghost danger" id="shLeave">Leave this class</button></div>`;wireShareAcct();
+    $('#shLeave').onclick=e=>{const t=e.currentTarget;if(t.dataset.sure){$('#shareDlg').close();leaveClass(cid)}else{t.dataset.sure='1';t.textContent='Leave and remove it from this device?'}};return}
+  const mem=c.shared?.members||{},emails=Object.keys(mem);
+  b.innerHTML=`<h3>Share ${esc(c.name)}</h3>${acct}
+    <p>${c.shared?'People you add can open this class after signing in with that Google account. Editors\' changes come to you as suggestions to accept or reject.':'Adding someone uploads this class and its plans so they can see them. Your other classes stay on this device.'}</p>
+    <ul class="shl"><li><b>${esc(myName()||u.email)}</b> (you) — owner</li>${emails.map(e=>`<li><span>${esc(e)}</span><select data-role="${esc(e)}" aria-label="Access for ${esc(e)}"><option value="edit" ${mem[e]==='edit'?'selected':''}>Can suggest edits</option><option value="view" ${mem[e]==='view'?'selected':''}>Can view</option></select><button type="button" class="btn ghost danger" data-rm="${esc(e)}" style="min-height:34px;padding:2px 10px;font-size:13px">Remove</button></li>`).join('')}</ul>
+    <div class="shadd"><label class="f" style="flex:1 1 220px">Co-teacher's Google email<input type="email" id="shEmail" placeholder="name@edison.k12.nj.us" autocomplete="off"></label>
+      <label class="f">Access<select id="shRole"><option value="edit">Can suggest edits</option><option value="view">Can view</option></select></label>
+      <button type="button" class="btn pri" id="shAdd">Add</button></div>
+    <p class="saved" id="shMsg">${esc(shareNote)}</p>
+    ${emails.length?`<div class="row"><button type="button" class="btn ghost" id="shCopy">Copy an invite message</button></div>`:''}
+    ${c.shared?'<div class="row" style="border-top:1px solid var(--line);padding-top:12px"><button type="button" class="btn ghost danger" id="shStop">Stop sharing</button></div>':''}`;
+  wireShareAcct();
+  const msg=t=>{shareNote=t;$('#shMsg').textContent=t};
+  $('#shAdd').onclick=async()=>{const e=$('#shEmail').value.trim().toLowerCase(),role=$('#shRole').value;
+    if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(e)){msg('Enter a full email address.');$('#shEmail').focus();return}
+    if(e===(u.email||'').toLowerCase()){msg('That\'s you.');return}
+    $('#shAdd').disabled=true;msg('Sharing…');
+    try{if(!c.shared)await shareClass(cid);await setMembers(cid,{...(c.shared.members||{}),[e]:role});shareNote=`Added ${e}. Tell them to open the lesson planner and sign in with that Google account.`;render();renderShare()}
+    catch(err){$('#shAdd').disabled=false;msg('Couldn\'t share: '+(err?.message||'try again'))}};
+  $('#shEmail').onkeydown=ev=>{if(ev.key==='Enter'){ev.preventDefault();$('#shAdd').click()}};
+  b.querySelectorAll('[data-role]').forEach(s=>s.onchange=()=>setMembers(cid,{...mem,[s.dataset.role]:s.value}).then(renderShare).catch(cloudErr));
+  b.querySelectorAll('[data-rm]').forEach(x=>x.onclick=()=>{const m={...mem};delete m[x.dataset.rm];setMembers(cid,m).then(()=>{renderShare();toast('Removed '+x.dataset.rm)}).catch(cloudErr)});
+  if($('#shCopy'))$('#shCopy').onclick=async()=>{const t=`I shared my "${c.name}" lesson plans with you. Open https://mrubenstein6192.github.io/lesson-planner/ and choose Sign in (under Manage classes) with the Google account I invited.`;
+    try{await navigator.clipboard.writeText(t);msg('Invite message copied.')}catch{msg(t)}};
+  if($('#shStop'))$('#shStop').onclick=e=>{const t=e.currentTarget;if(t.dataset.sure){$('#shareDlg').close();stopSharing(cid)}else{t.dataset.sure='1';t.textContent='Stop sharing? People you added lose access. Your copy stays here.'}};
+}
+function wireShareAcct(){if($('#shOut'))$('#shOut').onclick=()=>{signOutNow()}}
 
 function loadLocal(){S.classes=ls.get('classes',{});S.plans=ls.get('plans',{});S.dayTypes=ls.get('daytypes',{});
   const d=ls.get('district',null);S.district=d?.district||{events:[],name:'',imported:''};S.closedWords=d?.closedWords||DEF_CLOSED}
@@ -372,7 +595,7 @@ function setCur(id){if(id===S.cur)return;guard(()=>setCur2(id))}
 function setCur2(id){if(S.open&&!view)shut();S.cur=id;ls.set("cur",id);render();if(S.open)(view?openView:openDay)(S.open.date)}
 function renderTabs(){
   const l=classList();
-  $('#tabs').innerHTML=l.map(c=>`<button class="tab" style="--c:${esc(c.color)}" aria-pressed="${c.id===S.cur}" data-id="${esc(c.id)}"><i></i>${esc(c.name)}</button>`).join('')+`<button class="tab add" id="addTab">+ Add class</button>`;
+  $('#tabs').innerHTML=l.map(c=>`<button class="tab" style="--c:${esc(c.color)}" aria-pressed="${c.id===S.cur}" data-id="${esc(c.id)}"><i></i>${esc(c.name)}${c.shared?'<small class="shr">Shared</small>':''}</button>`).join('')+`<button class="tab add" id="addTab">+ Add class</button>`;
 }
 let editing=null;
 function openClassDlg(id){
@@ -387,20 +610,26 @@ $('#classForm').addEventListener('submit',e=>{
   const name=$('#cName').value.trim();if(!name){e.preventDefault();return}
   const id=editing||('c'+Date.now().toString(36));
   const c={id,name,subject:$('#cSubj').value.trim(),color:(document.querySelector('[name=col]:checked')||{}).value||COLORS[0],order:editing?S.classes[editing].order||0:Date.now()};
+  if(editing&&S.classes[editing].shared)c.shared=S.classes[editing].shared;
   S.classes[id]=c;write('classes',id,c);S.cur=id;ls.set('cur',id);render();if($('#manageDlg').open)renderManage();
 });
 function renderManage(){
   const l=classList();
-  $('#clist').innerHTML=l.length?l.map(c=>`<div style="--c:${esc(c.color)}"><i></i><b>${esc(c.name)}</b><button type="button" class="btn ghost" data-edit="${esc(c.id)}">Edit</button><button type="button" class="btn ghost danger" data-del="${esc(c.id)}">Delete</button></div>`).join(''):'<p>No classes yet.</p>';
+  $('#clist').innerHTML=(l.length?l.map(c=>isCollab(c.id)
+    ?`<div style="--c:${esc(c.color)}"><i></i><b>${esc(c.name)}<small class="shr">Shared by ${esc(c.shared.ownerName||c.shared.ownerEmail)}</small></b><button type="button" class="btn ghost" data-share="${esc(c.id)}">Sharing</button></div>`
+    :`<div style="--c:${esc(c.color)}"><i></i><b>${esc(c.name)}${c.shared?'<small class="shr">Shared</small>':''}</b><button type="button" class="btn ghost" data-share="${esc(c.id)}">Share</button><button type="button" class="btn ghost" data-edit="${esc(c.id)}">Edit</button><button type="button" class="btn ghost danger" data-del="${esc(c.id)}">Delete</button></div>`).join(''):'<p>No classes yet.</p>')
+    +`<p class="saved" style="margin-top:12px">${CLOUD.user?`Signed in as ${esc(CLOUD.user.email)} for sharing.`:'Classes shared with you appear here after you sign in with Google.'} <button type="button" class="btn ghost" id="mAcct" style="min-height:34px;padding:2px 10px;font-size:13px">${CLOUD.user?'Account':'Sign in'}</button></p>`;
 }
 $('#clist').addEventListener('click',e=>{
-  const ed=e.target.closest('[data-edit]'),del=e.target.closest('[data-del]');
+  const ed=e.target.closest('[data-edit]'),del=e.target.closest('[data-del]'),sh=e.target.closest('[data-share]');
+  if(e.target.id==='mAcct'){$('#manageDlg').close();openShare(null);return}
+  if(sh){$('#manageDlg').close();openShare(sh.dataset.share);return}
   if(ed)openClassDlg(ed.dataset.edit);
   if(del){const id=del.dataset.del;
-    if(del.dataset.sure){delete S.classes[id];write('classes',id,null);
+    if(del.dataset.sure){if(isOwnerCls(id))stopSharing(id,true);delete S.classes[id];write('classes',id,null);
       for(const k of Object.keys(S.plans))if(S.plans[k].cls===id){delete S.plans[k];write('plans',k,null)}
       if(S.cur===id)S.cur=null;pickClass();renderManage();render()}
-    else{del.dataset.sure='1';del.textContent='Delete class and its plans?'}}
+    else{del.dataset.sure='1';del.textContent=isOwnerCls(id)?'Delete class, its plans and stop sharing?':'Delete class and its plans?'}}
 });
 $('#tabs').addEventListener('click',e=>{const t=e.target.closest('.tab');if(!t)return;t.id==='addTab'?openClassDlg():setCur(t.dataset.id)});
 $('#classesBtn').onclick=()=>{renderManage();$('#manageDlg').showModal()};
@@ -524,19 +753,19 @@ function render(){checkBackup&&setTimeout(checkBackup,0);
   pickClass();renderTabs();
   $('#mtitle').textContent=`${MONTHS[S.m]} ${S.y}`;
   const cls=S.classes[S.cur];
-  $('#empty').innerHTML=cls?'':`<div class="empty"><div><h3>Add your first class to start planning</h3><p>Each class keeps its own plans. Switch between them with the tabs at the top.</p></div><button class="btn pri" id="emptyAdd">Add a class</button></div>`;
+  $('#empty').innerHTML=cls?'':`<div class="empty"><div><h3>Add your first class to start planning</h3><p>Each class keeps its own plans. Switch between them with the tabs at the top.</p>${CLOUD.user?'':'<p>Did a co-teacher share a class with you? <button type="button" class="linkbtn" id="emptySignIn">Sign in with Google</button> to see it.</p>'}</div><button class="btn pri" id="emptyAdd">Add a class</button></div>`;
   const re=closedRe();
   const first=new Date(S.y,S.m,1),start=new Date(S.y,S.m,1-first.getDay());
   let h=DOW.map(d=>`<div class="dow" role="columnheader">${d}</div>`).join('');
   for(let i=0;i<42;i++){
     const d=new Date(start);d.setDate(start.getDate()+i);
     if(i===35&&d.getMonth()!==S.m)break;
-    const k=dkey(d),evs=eventsOn(k),closed=dayClosed(k,re),t=S.dayTypes[k]||'',p=cls&&S.plans[`${cls.id}_${k}`];
+    const k=dkey(d),evs=eventsOn(k),closed=dayClosed(k,re),t=S.dayTypes[k]||'',p=cls&&S.plans[`${cls.id}_${k}`],pend=cls?(CLOUD.props[cls.id]||[]).filter(x=>x.date===k).length:0;
     const cl=['day',d.getMonth()!==S.m&&'out',(d.getDay()%6===0)&&'wk',closed&&'closed',t&&t!=='closed'&&typeClass(t),k===TODAY&&'today'].filter(Boolean).join(' ');
-    const label=`${MONTHS[d.getMonth()]} ${d.getDate()}${t?', '+typeLabel(t):closed?', no school':''}${p?', has plan':''}${p&&STATUS[p.status]?', '+STATUS[p.status][0]:''}`;
+    const label=`${MONTHS[d.getMonth()]} ${d.getDate()}${t?', '+typeLabel(t):closed?', no school':''}${p?', has plan':''}${p&&STATUS[p.status]?', '+STATUS[p.status][0]:''}${pend?(cls&&isCollab(cls.id)?', your suggested changes are waiting for review':', suggested changes to review'):''}`;
     h+=`<button class="${cl}" data-k="${k}" aria-label="${esc(label)}" style="--c:${esc(cls?.color||'#2a56b8')}"><span class="n">${d.getDate()}</span>`+
       (t?`<span class="ev t ${typeClass(t)}">${esc(typeLabel(t))}</span>`:'')+evs.slice(0,t?1:2).map(e=>`<span class="ev" title="${esc(e.title)}">${esc(e.title)}</span>`).join('')+
-      (p&&hasContent(p)?`<span class="pl">${STATUS[p.status]?`<i class="st ${p.status}" aria-hidden="true">${STATUS[p.status][1]}</i>`:''}${esc(p.title||firstLine(p.objectives)||'Lesson plan')}</span><span class="dot"></span>`:'')+`</button>`;
+      (p&&hasContent(p)?`<span class="pl">${STATUS[p.status]?`<i class="st ${p.status}" aria-hidden="true">${STATUS[p.status][1]}</i>`:''}${esc(p.title||firstLine(p.objectives)||'Lesson plan')}</span><span class="dot"></span>`:'')+(pend?`<span class="rvb${isCollab(cls.id)?' mine':''}">${isCollab(cls.id)?'Suggested':'Review'+(pend>1?' ('+pend+')':'')}</span>`:'')+`</button>`;
   }
   $('#cal').innerHTML=h;
 }
@@ -544,7 +773,7 @@ const firstLine=s=>(s||'').split('\n').map(x=>x.replace(/^[-•*\d.)\s]+/,'').tr
 const hasContent=p=>p&&(p.title||p.status||(p.reflection||'').trim()||FIELDS.some(([f])=>(p[f]||'').trim()));
 const STATUS={taught:['Taught','✓'],partial:['Partly taught','½'],reteach:['Needs reteach','↻']};
 $('#cal').addEventListener('click',e=>{const d=e.target.closest('.day');if(!d)return;if(!S.classes[S.cur]){openClassDlg();return}(view?openView:openDay)(d.dataset.k)});
-document.addEventListener('click',e=>{if(e.target.id==='emptyAdd')openClassDlg()});
+document.addEventListener('click',e=>{if(e.target.id==='emptyAdd')openClassDlg();if(e.target.id==='emptySignIn')openShare(null)});
 const shift=n=>{S.m+=n;if(S.m<0){S.m=11;S.y--}if(S.m>11){S.m=0;S.y++}render()};
 $('#prev').onclick=()=>shift(-1);$('#next').onclick=()=>shift(1);
 $('#today').onclick=()=>{const t=new Date();S.y=t.getFullYear();S.m=t.getMonth();render()};
@@ -554,11 +783,13 @@ let saveT=null,undo=null;
 function planFor(k){const id=`${S.cur}_${k}`;return{id,p:S.plans[id]?{...S.plans[id]}:{cls:S.cur,date:k,title:''}}}
 function openDay(k){
   const cls=S.classes[S.cur];if(!cls)return;
+  if(isCollab(cls.id)&&!canEditCls(cls.id)){openView(k);return}
   const {id,p}=planFor(k);S.open={id,date:k,p,dirty:false};undo=null;diffRound=0;
   const dr=$('#drawer');dr.style.setProperty('--c',cls.color);
   dr.innerHTML=`<div class="dh"><div class="t" id="dhT"></div>
     <button class="ib" id="dPrev" aria-label="Previous school day">‹</button><button class="ib" id="dNext" aria-label="Next school day">›</button></div>
    <div class="db">
+    <div id="review"></div>
     <div id="dNotes"></div>
     <label class="f">Lesson title<input type="text" id="f_title" placeholder="e.g. Comparing ratios with tape diagrams"></label>
     <div class="drop" id="drop">
@@ -576,15 +807,17 @@ function openDay(k){
     </fieldset>
     <div class="row" style="border-top:1px solid var(--line);padding-top:14px">
       <button class="btn sun" id="obsBtn">★ Observation-ready plan</button>
-      <button class="btn" id="shiftBtn">Shift plans forward…</button>
+      ${isCollab(cls.id)?'':`<button class="btn" id="shiftBtn">Shift plans forward…</button>
       <input type="date" id="copyTo" aria-label="Copy to date" style="width:auto"><button class="btn" id="copyBtn">Save and copy to date</button>
-      ${S.plans[id]?'<button class="btn ghost danger" id="clearBtn">Delete saved plan</button>':''}
+      ${S.plans[id]?'<button class="btn ghost danger" id="clearBtn">Delete saved plan</button>':''}`}
     </div>
    </div>
    <div class="foot" id="foot"></div>`;
   $('#f_title').value=p.title||'';for(const [f] of FIELDS)$('#f_'+f).value=p[f]||'';setStatusUI(p.status||'');$('#f_reflection').value=p.reflection||'';
+  S.open.base=planFields(S.plans[id]);
+  if(isCollab(cls.id)){const mine=myProposal(cls.id,k);if(mine){restore(mine.plan||{},true);S.open.dirty=false;S.open.base=mine.base||S.open.base}}
   const dr0=draft.get(id);if(dr0){restore(dr0,true)}
-  renderChips();refreshDrawerHead();footBar(dr0?'Restored changes you hadn\'t saved yet.':'');
+  renderChips();refreshDrawerHead();refreshReview();footBar(dr0?'Restored changes you hadn\'t saved yet.':'');
   $('#scrim').hidden=false;dr.hidden=false;$('#f_title').focus({preventScroll:true});
   wireDrawer();
   if(p.pdfName)$('#pdfMsg').textContent=`Last filled from ${p.pdfName}`;
@@ -605,6 +838,7 @@ function getStatusUI(){return (document.querySelector('[name=st]:checked')||{}).
 function collect(){const p=S.open.p;p.title=$('#f_title').value;for(const [f] of FIELDS)p[f]=$('#f_'+f).value;p.status=getStatusUI();p.reflection=$('#f_reflection').value;p.cls=S.cur;p.date=S.open.date;return p}
 function flush(){
   if(!S.open||!S.open.dirty)return;clearTimeout(saveT);
+  if(isCollab(S.cur)){proposeFromEditor();return}
   const p=collect(),id=S.open.id;p.updated=new Date().toISOString();
   if(hasContent(p)){S.plans[id]={...p};write('plans',id,{...p})}else if(S.plans[id]){delete S.plans[id];write('plans',id,null)}
   S.open.dirty=false;draft.del(id);render();
@@ -614,13 +848,17 @@ const draft={get(id){try{return JSON.parse(localStorage.getItem('lp_draft_'+id)|
 function touch(){if(!S.open)return;S.open.dirty=true;clearTimeout(saveT);const id=S.open.id;saveT=setTimeout(()=>{if(S.open?.id===id&&S.open.dirty)draft.set(id,snap())},400);footBar()}
 function footBar(msg){
   const f=$('#foot');if(!f||!S.open)return;const d=S.open.dirty;
-  f.innerHTML=`<span class="saved">${esc(msg||(d?'Unsaved changes':(S.plans[S.open.id]?'All changes saved':'New plan')))}</span><div class="row"><button class="btn ghost danger" id="discardBtn">Discard plan</button><button class="btn pri" id="saveBtn">Save plan</button></div>`;
+  const cid=S.cur,col=isCollab(cid),sp=S.plans[S.open.id];
+  const info=col?`Your saves go to ${S.classes[cid].shared.ownerName||'the class owner'} for review.`:(isShared(cid)&&sp?.updatedBy?`Last edited by ${sp.updatedBy}${sp.updated?' · '+when(sp.updated):''}`:'');
+  f.innerHTML=`<span class="saved">${esc(msg||(d?'Unsaved changes':(info||(sp?'All changes saved':'New plan'))))}</span><div class="row"><button class="btn ghost danger" id="discardBtn">${col?'Discard changes':'Discard plan'}</button><button class="btn pri" id="saveBtn">${col?'Suggest changes':'Save plan'}</button></div>`;
   $('#saveBtn').onclick=savePlan;$('#discardBtn').onclick=askDiscard;
 }
 function toast(t,act){let el=$('#toast');if(!el){el=document.createElement('div');el.id='toast';el.setAttribute('role','status');document.body.append(el)}
   el.textContent=t;if(act){const b=document.createElement('button');b.type='button';b.textContent=act.label;b.onclick=()=>{el.hidden=true;act.fn()};el.append(b)}
   el.hidden=false;clearTimeout(el._t);el._t=setTimeout(()=>el.hidden=true,act?9000:2400)}
-function savePlan(){if(!S.open)return;clearTimeout(saveT);S.open.dirty=true;const had=hasContent(collect());flush();shut();toast(had?'Plan saved':'Empty plan — nothing saved')}
+function savePlan(){if(!S.open)return;clearTimeout(saveT);S.open.dirty=true;
+  if(isCollab(S.cur)){if(!CLOUD.user){toast('Sign in to send your changes.');return}flush();shut();return}
+  const had=hasContent(collect());flush();shut();toast(had?'Plan saved':'Empty plan — nothing saved')}
 function discardNow(){clearTimeout(saveT);draft.del(S.open.id);S.open.dirty=false;shut();toast('Changes discarded')}
 function askDiscard(){
   if(!S.open.dirty){shut();return}
@@ -646,7 +884,7 @@ function wireDrawer(){
   drop.addEventListener('dragleave',()=>drop.classList.remove('over'));
   drop.addEventListener('drop',e=>{e.preventDefault();drop.classList.remove('over');const f=e.dataTransfer.files[0];if(f)handlePdf(f)});
   $('#pdfIn').onchange=e=>{const f=e.target.files[0];if(f)handlePdf(f);e.target.value=''};
-  $('#copyBtn').onclick=()=>{const t=$('#copyTo').value;if(!t){$('#copyTo').focus();return}
+  if($('#copyBtn'))$('#copyBtn').onclick=()=>{const t=$('#copyTo').value;if(!t){$('#copyTo').focus();return}
     flush();const p=collect(),id=`${S.cur}_${t}`,c={...p,date:t,status:'',reflection:'',updated:new Date().toISOString()};
     S.plans[id]=c;write('plans',id,c);render();footBar(`Saved and copied to ${parseKey(t).toLocaleDateString(undefined,{month:'short',day:'numeric'})}`)};
   if($('#clearBtn'))$('#clearBtn').onclick=()=>{
@@ -657,7 +895,7 @@ function wireDrawer(){
   $('#diffBtn').onclick=aiDiff;
   document.querySelectorAll('[name=st]').forEach(i=>i.onchange=touch);
   $('#obsBtn').onclick=openObs;
-  $('#shiftBtn').onclick=()=>guard(()=>{if(S.open)askShift()});
+  if($('#shiftBtn'))$('#shiftBtn').onclick=()=>guard(()=>{if(S.open)askShift()});
 }
 /* ---------- shift plans forward (snow days) ---------- */
 function nextSchool(k,re){const d=parseKey(k);for(let i=0;i<60;i++){d.setDate(d.getDate()+1);const n=dkey(d);if(d.getDay()%6===0)continue;if(dayClosed(n,re))continue;return n}return dkey(d)}
@@ -673,13 +911,16 @@ function askShift(){
 function doShift(scope){
   const k=S.open.date,mark=$('#shiftClose').checked,before={plans:{...S.plans},dayTypes:{...S.dayTypes}};
   if(mark)S.dayTypes[k]='closed';
-  const re=closedRe(),classes=scope==='all'?Object.keys(S.classes):[S.cur];let moved=0;
+  const re=closedRe(),classes=(scope==='all'?Object.keys(S.classes):[S.cur]).filter(c=>!isCollab(c));let moved=0;
+  const prevKeys={};for(const c of classes)if(isOwnerCls(c))prevKeys[c]=Object.keys(S.plans).filter(k=>k.startsWith(c+'_'));
   for(const c of classes){
     const items=Object.values(S.plans).filter(p=>p.cls===c&&p.date>=k).sort((a,b)=>a.date<b.date?1:-1);
     for(const p of items){const nk=nextSchool(p.date,re);delete S.plans[`${c}_${p.date}`];S.plans[`${c}_${nk}`]={...p,date:nk};moved++}
   }
-  saveLocal();shut();render();
-  toast(moved?`Moved ${moved} plan${moved===1?'':'s'} forward one school day.`:`No plans to move.${mark?' Day marked No School.':''}`,{label:'Undo',fn:()=>{S.plans=before.plans;S.dayTypes=before.dayTypes;saveLocal();render();toast('Shift undone')}});
+  saveLocal();for(const c in prevKeys)pushWholeClass(c,prevKeys[c]);shut();render();
+  toast(moved?`Moved ${moved} plan${moved===1?'':'s'} forward one school day.`:`No plans to move.${mark?' Day marked No School.':''}`,{label:'Undo',fn:()=>{
+    const after={};for(const c in prevKeys)after[c]=Object.keys(S.plans).filter(k=>k.startsWith(c+'_'));
+    S.plans=before.plans;S.dayTypes=before.dayTypes;saveLocal();for(const c in after)pushWholeClass(c,after[c]);render();toast('Shift undone')}});
 }
 function snap(){const o={title:$('#f_title').value,status:getStatusUI(),reflection:$('#f_reflection').value};for(const [f] of FIELDS)o[f]=$('#f_'+f).value;return o}
 function restore(o,quiet){$('#f_title').value=o.title||'';for(const [f] of FIELDS)$('#f_'+f).value=o[f]||'';if('status' in o)setStatusUI(o.status||'');if('reflection' in o)$('#f_reflection').value=o.reflection||'';if(quiet){S.open.dirty=true;return}renderChips();touch()}
@@ -787,12 +1028,18 @@ const STD_RE=/\b(?:NJSLS[-\s]?[A-Z]*\s*)?(?:[A-Z]{1,4}\.(?:K|\d{1,2})\.\d{1,2}[A
 /* ---------- AI (Gemini through Firebase AI Logic, free tier; App Check limits it to this site) ---------- */
 const FB_CFG={apiKey:"AIzaSyCs4wkLzmLlwQusnjc7k_CT0A6H_p_sSoU",authDomain:"project-ta-6d066.firebaseapp.com",projectId:"project-ta-6d066",storageBucket:"project-ta-6d066.firebasestorage.app",messagingSenderId:"138989751486",appId:"1:138989751486:web:36c9c1a4b94630a1b862ef"};
 const AI_SITE_KEY='6LemKEouAAAAADsp0uWE_YbARDdbo9EEt6sGtkgr',AI_MODELS=['gemini-3.8-flash','gemini-3.5-flash-lite'];
-const sampleP=(async()=>{
+const FB_SDK='https://www.gstatic.com/firebasejs/13.4.0/';
+const fbBaseP=(async()=>{
   if(location.hostname!=='mrubenstein6192.github.io')return null;
-  try{const B='https://www.gstatic.com/firebasejs/13.4.0/';
-    const [{initializeApp},ac,ai]=await Promise.all([import(B+'firebase-app.js'),import(B+'firebase-app-check.js'),import(B+'firebase-ai.js')]);
+  try{const [{initializeApp},ac]=await Promise.all([import(FB_SDK+'firebase-app.js'),import(FB_SDK+'firebase-app-check.js')]);
     const app=initializeApp(FB_CFG);
     ac.initializeAppCheck(app,{provider:new ac.ReCaptchaEnterpriseProvider(AI_SITE_KEY),isTokenAutoRefreshEnabled:true});
+    return {app,B:FB_SDK};
+  }catch(e){console.warn('Firebase unavailable',e);return null}
+})();
+const sampleP=(async()=>{
+  const base=await fbBaseP;if(!base)return null;
+  try{const app=base.app,ai=await import(FB_SDK+'firebase-ai.js');
     const A=ai.getAI(app,{backend:new ai.GoogleAIBackend()});
     const toPart=b=>new Promise(r=>{const fr=new FileReader();fr.onload=()=>r({inlineData:{mimeType:b.type||'image/jpeg',data:String(fr.result).split(',')[1]}});fr.readAsDataURL(b)});
     async function run(prompt,opts={},json=false){
@@ -1082,9 +1329,9 @@ function openView(k){
   const dr=$('#drawer');dr.style.setProperty('--c',cls.color);
   dr.innerHTML=`<div class="dh"><div class="t" id="dhT"></div><button class="ib" id="dPrev" aria-label="Previous school day">‹</button><button class="ib" id="dNext" aria-label="Next school day">›</button><button class="ib" id="dClose" aria-label="Close">✕</button></div>
    <div class="db"><div id="dNotes"></div><div class="pv">${planView(p,FIELDS)}</div>
-   <div class="row" style="border-top:1px solid var(--line);padding-top:14px"><button class="btn" id="toEdit">Edit this plan</button><button class="btn sun" id="obsBtn">★ Observation-ready plan</button></div></div>`;
+   <div class="row" style="border-top:1px solid var(--line);padding-top:14px">${canEditCls(S.cur)?'<button class="btn" id="toEdit">Edit this plan</button>':''}<button class="btn sun" id="obsBtn">★ Observation-ready plan</button></div></div>`;
   refreshDrawerHead();$('#scrim').hidden=false;dr.hidden=false;
-  $('#dClose').onclick=close;$('#dPrev').onclick=()=>stepDay(-1);$('#dNext').onclick=()=>stepDay(1);$('#toEdit').onclick=()=>setView(false);$('#obsBtn').onclick=openObs;$('#dClose').focus();
+  $('#dClose').onclick=close;$('#dPrev').onclick=()=>stepDay(-1);$('#dNext').onclick=()=>stepDay(1);if($('#toEdit'))$('#toEdit').onclick=()=>setView(false);$('#obsBtn').onclick=openObs;$('#dClose').focus();
 }
 $('#modeEdit').onclick=()=>setView(false);$('#modeView').onclick=()=>setView(true);
 function exportHTML(){
@@ -1204,7 +1451,7 @@ $('#nameIn').addEventListener('keydown',e=>{if(e.key==='Escape')closeName()});
 $('#nameForm').addEventListener('submit',e=>{e.preventDefault();S.name=$('#nameIn').value.trim().slice(0,60);ls.set('name',S.name);renderName();closeName();toast(S.name?'Name saved':'Name removed')});
 addEventListener('storage',e=>{if(e.key==='lp_name'){S.name=ls.get('name','');renderName()}});
 renderName();
-loadLocal();pickClass();render();setView(view);setStore(Object.keys(S.classes).length?'Saved on this device':'Everything you enter is saved in this browser on this device');
+loadLocal();pickClass();render();setView(view);if(ls.get('cloud',false)||Object.values(S.classes).some(c=>c.shared))startCloud();setStore(Object.keys(S.classes).length?'Saved on this device':'Everything you enter is saved in this browser on this device');
 }
 </script>
 </body>
