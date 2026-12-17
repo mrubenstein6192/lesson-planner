@@ -234,15 +234,47 @@ body{margin:0}
 .shl{list-style:none;padding:0;margin:8px 0;display:flex;flex-direction:column;gap:6px}.shl li{display:flex;flex-wrap:wrap;gap:8px;align-items:center;border:1px solid var(--line);border-radius:10px;padding:8px 10px}.shl li>span{flex:1 1 180px;overflow-wrap:anywhere}.shl select{width:auto}
 .shadd{display:flex;flex-wrap:wrap;gap:10px;align-items:flex-end}.shadd .f{margin:0}
 .linkbtn{background:none;border:0;padding:0;font:inherit;color:var(--blue2);text-decoration:underline;cursor:pointer}
+.acct{display:flex;flex-wrap:wrap;align-items:center;justify-content:flex-end;gap:6px 10px;font-size:14px;color:#cfdaf5}
+.acct span{overflow-wrap:anywhere}
+.acct button{background:none;border:1px solid rgba(255,255,255,.55);color:#fff;border-radius:10px;min-height:40px;padding:4px 14px;font-weight:600;font-size:14px}
+.acct button:hover{background:rgba(255,255,255,.12)}
+@media(max-width:600px){.acct{justify-content:flex-start}}
+.landing{position:fixed;inset:0;z-index:60;background:var(--blue);color:#fff;overflow-y:auto;display:grid;place-items:center;padding-block:calc(env(safe-area-inset-top,0px) + 32px) calc(env(safe-area-inset-bottom,0px) + 32px)}
+.landing .lwrap{width:100%;max-width:520px}
+.landing h1{font-size:clamp(38px,7vw,56px);font-weight:700}
+.landing .lsub{color:#cfdaf5;font-size:17px;margin:6px 0 24px}
+.landing .lcard{background:var(--card);color:var(--ink);border-radius:18px;padding:24px;display:grid;gap:14px;box-shadow:0 18px 40px rgba(0,0,0,.25)}
+.landing .lcard h2{font-size:22px}
+.landing .lcard p{margin:0;color:var(--mute);font-size:15px}
+.landing .lcard .btn{width:100%;justify-content:center;min-height:48px;font-size:16px}
+.landing .lnote{border-top:1px solid var(--line);padding-top:14px;font-size:14px}
+.landing .lmsg{background:var(--sun);color:var(--sunink);border-radius:10px;padding:10px 12px;font-weight:600;font-size:15px}
 </style>
 </head>
 <body>
+
+<section class="landing pad" id="landing" hidden aria-labelledby="lTitle">
+  <div class="lwrap">
+    <h1 id="lTitle">Lesson planner</h1>
+    <p class="lsub">Plan by month, class by class.</p>
+    <div class="lcard">
+      <p class="lmsg" id="lMsg" hidden></p>
+      <h2>Welcome</h2>
+      <button type="button" class="btn pri" id="lIn">Sign in with Google</button>
+      <p>Sign in to share a class with a co-teacher, or to open classes shared with you.</p>
+      <button type="button" class="btn ghost" id="lSkip">Continue without signing in</button>
+      <p>Your plans are saved in this browser on this device. You can sign in later from the top of the page.</p>
+      <p class="lnote" id="lNote" hidden>Classes that were shared with you were removed from this device. They come back when you sign in again. Classes you keep only on this device stay in this browser.</p>
+    </div>
+  </div>
+</section>
 
 <header class="pad">
   <div class="hwrap">
     <div class="brand"><h1 id="pageTitle">Lesson planner</h1><p><span id="pageSub">Plan by month, class by class.</span><button type="button" class="namebtn" id="nameBtn">Add your name</button></p>
       <form class="nameform" id="nameForm" hidden><label for="nameIn" class="sr">Your name</label><input id="nameIn" type="text" maxlength="60" placeholder="e.g. Ms. Rivera" autocomplete="name"><button class="btn sun" type="submit">Save name</button><button class="btn ghost" type="button" id="nameCancel">Cancel</button></form></div>
     <div class="hright">
+    <div class="acct" id="acct"></div>
     <nav class="tabs" id="tabs" aria-label="Classes"></nav></div>
   </div>
 </header>
@@ -387,7 +419,7 @@ function startCloud(){
   if(CLOUD.startP)return CLOUD.startP;
   CLOUD.startP=(async()=>{const f=await loadSdk();CLOUD.auth=f.getAuth(f.app);CLOUD.db=f.getFirestore(f.app);
     await new Promise(r=>{let first=true;f.onAuthStateChanged(CLOUD.auth,u=>{onUser(u);if(first){first=false;r()}})})})();
-  CLOUD.startP.catch(e=>{console.warn(e);CLOUD.startP=null});
+  CLOUD.startP.catch(e=>{console.warn(e);CLOUD.startP=null;renderAcct()});renderAcct();
   return CLOUD.startP;
 }
 async function signIn(){
@@ -395,12 +427,21 @@ async function signIn(){
     try{await f.signInWithPopup(CLOUD.auth,pr)}catch(e){if(/popup-blocked|operation-not-supported/.test(e?.code||'')&&f.signInWithRedirect)return f.signInWithRedirect(CLOUD.auth,pr);if(!/popup-closed|cancelled-popup/.test(e?.code||''))throw e}}
   catch(e){cloudErr(e)}
 }
-async function signOutNow(){try{await CLOUD.sdk?.signOut(CLOUD.auth);ls.set('cloud',false)}catch(e){cloudErr(e)}}
+async function signOutNow(){try{await CLOUD.sdk?.signOut(CLOUD.auth);ls.set('cloud',false);return true}catch(e){cloudErr(e);return false}}
+function signOutHome(){guard(async()=>{if(S.open)shut();document.querySelectorAll('dialog[open]').forEach(d=>d.close());
+  const hadShared=Object.values(S.classes).some(c=>c.shared&&!c.shared.owner);
+  if(await signOutNow())showLanding('You\'re signed out.',hadShared)})}
+function showLanding(msg,note){const L=$('#landing');if(!L)return;$('#lMsg').hidden=!msg;$('#lMsg').textContent=msg||'';$('#lNote').hidden=!note;ls.set('landing',true);L.hidden=false;document.body.style.overflow='hidden';setTimeout(()=>$('#lIn').focus(),0)}
+function hideLanding(){const L=$('#landing');ls.set('landing',false);if(!L||L.hidden)return;L.hidden=true;document.body.style.overflow=''}
+function renderAcct(){const a=$('#acct');if(!a)return;const u=CLOUD.user;
+  if(u){a.innerHTML=`<span>Signed in as <b>${esc(u.displayName||u.email)}</b></span><button type="button" id="acctOut">Sign out</button>`;$('#acctOut').onclick=signOutHome}
+  else if(CLOUD.startP&&!CLOUD.ready){a.innerHTML='<span>Checking sign-in…</span>'}
+  else{a.innerHTML='<button type="button" id="acctIn">Sign in</button>';$('#acctIn').onclick=signIn}}
 function stopListeners(){for(const u of CLOUD.unsubs)try{u()}catch{};CLOUD.unsubs=[];for(const id of Object.keys(CLOUD.planUnsub))unwatch(id)}
 function unwatch(cid){try{CLOUD.planUnsub[cid]?.()}catch{};try{CLOUD.propUnsub[cid]?.()}catch{};delete CLOUD.planUnsub[cid];delete CLOUD.propUnsub[cid];delete CLOUD.props[cid];delete CLOUD.first[cid]}
 function dropCollabClass(id){delete S.classes[id];for(const k of Object.keys(S.plans))if(k.startsWith(id+'_'))delete S.plans[k];if(S.cur===id){S.cur=null;if(S.open)shut()}}
 function onUser(u){
-  stopListeners();CLOUD.user=u||null;renderShareIfOpen();
+  stopListeners();CLOUD.user=u||null;CLOUD.ready=true;renderShareIfOpen();renderAcct();if(u)hideLanding();
   if(!u){for(const [id,c] of Object.entries(S.classes))if(c.shared&&!c.shared.owner)dropCollabClass(id);CLOUD.props={};saveLocal();render();return}
   ls.set('cloud',true);
   const f=CLOUD.sdk,email=(u.email||'').toLowerCase(),col=f.collection(CLOUD.db,'lp_classes'),seen={own:null,mem:null};
@@ -568,11 +609,11 @@ function renderShare(){
   $('#shEmail').onkeydown=ev=>{if(ev.key==='Enter'){ev.preventDefault();$('#shAdd').click()}};
   b.querySelectorAll('[data-role]').forEach(s=>s.onchange=()=>setMembers(cid,{...mem,[s.dataset.role]:s.value}).then(renderShare).catch(cloudErr));
   b.querySelectorAll('[data-rm]').forEach(x=>x.onclick=()=>{const m={...mem};delete m[x.dataset.rm];setMembers(cid,m).then(()=>{renderShare();toast('Removed '+x.dataset.rm)}).catch(cloudErr)});
-  if($('#shCopy'))$('#shCopy').onclick=async()=>{const t=`I shared my "${c.name}" lesson plans with you. Open https://mrubenstein6192.github.io/lesson-planner/ and choose Sign in (under Manage classes) with the Google account I invited.`;
+  if($('#shCopy'))$('#shCopy').onclick=async()=>{const t=`I shared my "${c.name}" lesson plans with you. Open https://mrubenstein6192.github.io/lesson-planner/ and choose Sign in at the top of the page with the Google account I invited.`;
     try{await navigator.clipboard.writeText(t);msg('Invite message copied.')}catch{msg(t)}};
   if($('#shStop'))$('#shStop').onclick=e=>{const t=e.currentTarget;if(t.dataset.sure){$('#shareDlg').close();stopSharing(cid)}else{t.dataset.sure='1';t.textContent='Stop sharing? People you added lose access. Your copy stays here.'}};
 }
-function wireShareAcct(){if($('#shOut'))$('#shOut').onclick=()=>{signOutNow()}}
+function wireShareAcct(){if($('#shOut'))$('#shOut').onclick=signOutHome}
 
 function loadLocal(){S.classes=ls.get('classes',{});S.plans=ls.get('plans',{});S.dayTypes=ls.get('daytypes',{});
   const d=ls.get('district',null);S.district=d?.district||{events:[],name:'',imported:''};S.closedWords=d?.closedWords||DEF_CLOSED}
@@ -1451,7 +1492,9 @@ $('#nameIn').addEventListener('keydown',e=>{if(e.key==='Escape')closeName()});
 $('#nameForm').addEventListener('submit',e=>{e.preventDefault();S.name=$('#nameIn').value.trim().slice(0,60);ls.set('name',S.name);renderName();closeName();toast(S.name?'Name saved':'Name removed')});
 addEventListener('storage',e=>{if(e.key==='lp_name'){S.name=ls.get('name','');renderName()}});
 renderName();
-loadLocal();pickClass();render();setView(view);if(ls.get('cloud',false)||Object.values(S.classes).some(c=>c.shared))startCloud();setStore(Object.keys(S.classes).length?'Saved on this device':'Everything you enter is saved in this browser on this device');
+loadLocal();pickClass();render();setView(view);renderAcct();if(ls.get('cloud',false)||Object.values(S.classes).some(c=>c.shared))startCloud();
+{const lf=ls.get('landing',null);if(lf===true||(lf===null&&!Object.keys(S.classes).length))showLanding('',false)}
+$('#lIn').onclick=signIn;$('#lSkip').onclick=hideLanding;setStore(Object.keys(S.classes).length?'Saved on this device':'Everything you enter is saved in this browser on this device');
 }
 </script>
 </body>
