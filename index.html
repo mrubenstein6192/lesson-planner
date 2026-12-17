@@ -111,6 +111,11 @@ label.f span{display:flex;justify-content:space-between;gap:8px;align-items:cent
 label.f em{font-style:normal;font-weight:400;color:var(--mute);font-size:13px}
 input[type=text],input[type=email],input[type=date],select,textarea{width:100%;border:1px solid var(--line);background:var(--card);border-radius:10px;padding:10px 12px;font-size:16px;font-weight:400}
 textarea{min-height:88px;resize:vertical;line-height:1.45}
+.gen{border:1px solid var(--line);border-radius:14px;padding:14px 16px;display:flex;flex-wrap:wrap;gap:10px 16px;align-items:center;background:var(--card)}
+.gen .gtx{flex:1 1 260px;min-width:0}.gen b{display:block}.gen small{color:var(--mute)}.gen .msg{font-size:14px;margin-top:4px}
+.gen .grow{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.gen .mins{display:flex;align-items:center;gap:6px;font-size:14px;font-weight:600}.gen .mins input{width:84px;border:1px solid var(--line);background:var(--bg);border-radius:10px;padding:9px 10px;font-size:16px}.gen .mins em{font-style:normal;color:var(--mute);font-weight:400}
+.plen{margin:-4px 0 10px;color:var(--mute);font-weight:600}
 .drop{border:2px dashed var(--blue2);border-radius:14px;padding:16px;display:flex;gap:14px;align-items:center;background:color-mix(in srgb,var(--blue2) 7%,transparent)}
 .drop.over{background:color-mix(in srgb,var(--blue2) 18%,transparent)}
 .drop svg{flex:none}
@@ -490,7 +495,7 @@ const canEditCls=cid=>!isCollab(cid)||S.classes[cid].shared.role==='edit';
 const myName=()=>(S.name||'').trim()||CLOUD.user?.displayName||CLOUD.user?.email||'';
 const nowIso=()=>new Date().toISOString();
 const when=iso=>{try{return new Date(iso).toLocaleString(undefined,{month:'short',day:'numeric',hour:'numeric',minute:'2-digit'})}catch{return ''}};
-const PKEYS=()=>['title',...FIELDS.map(f=>f[0]),'status','reflection'];
+const PKEYS=()=>['title','minutes',...FIELDS.map(f=>f[0]),'status','reflection'];
 const planFields=p=>{const o={};for(const k of PKEYS())o[k]=(p&&p[k])||'';return o};
 const myProposal=(cid,date)=>(CLOUD.props[cid]||[]).find(x=>x.date===date&&x.by===CLOUD.user?.uid);
 function cloudErr(e){console.warn('Sharing',e);const c=e?.code||'';
@@ -625,8 +630,8 @@ function proposeFromEditor(){
 }
 async function withdrawProposal(){const cid=S.cur,mine=myProposal(cid,S.open.date),f=CLOUD.sdk;if(!mine)return;
   try{await f.deleteDoc(f.doc(CLOUD.db,'lp_classes',cid,'proposals',mine.id));CLOUD.props[cid]=(CLOUD.props[cid]||[]).filter(x=>x.id!==mine.id);draft.del(S.open.id);S.open.dirty=false;openDay(S.open.date);toast('Suggestion withdrawn')}catch(e){cloudErr(e)}}
-const FLAB=()=>[['title','Lesson title'],...FIELDS.map(([f,l])=>[f,l]),['status','How the lesson went'],['reflection','Reflection notes']];
-function showVal(f,v){return f==='status'?(STATUS[v]?.[0]||'Not yet'):v}
+const FLAB=()=>[['title','Lesson title'],['minutes','Lesson length'],...FIELDS.map(([f,l])=>[f,l]),['status','How the lesson went'],['reflection','Reflection notes']];
+function showVal(f,v){return f==='minutes'?(v?v+' minutes':'Not set'):f==='status'?(STATUS[v]?.[0]||'Not yet'):v}
 function diffHTML(a,b){
   const A=String(a).split('\n'),B=String(b).split('\n'),n=A.length,m=B.length;
   if(n*m>40000)return `<del>${esc(a)}</del><ins>${esc(b)}</ins>`;
@@ -1142,6 +1147,8 @@ function openDay(k){
       <div><b>Fill this plan from a PDF</b><small>Drop a lesson file here or choose one. Each section is pulled out and filled in for you to review.</small><div class="msg" id="pdfMsg"></div></div>
       <label class="btn sun">Choose PDF<input type="file" id="pdfIn" accept="application/pdf,.pdf" hidden></label>
     </div>
+    <div class="gen" id="gen"><div class="gtx"><b>No PDF? Build it with AI</b><small>Type a few notes in any section below, even just a title or an objective. Set the lesson length, and AI writes the whole plan for you to review.</small><div class="msg" id="genMsg" aria-live="polite"></div></div>
+      <div class="grow"><label class="mins"><span>Lesson length</span><input type="number" id="f_minutes" min="5" max="240" step="5" inputmode="numeric" placeholder="45"><em>min</em></label><button type="button" class="btn pri" id="genBtn">✦ Generate plan with AI</button></div></div>
     ${FIELDS.map(([f,l,h])=>`<label class="f"><span>${l}${f==='standards'?'<button type="button" class="btn ghost" id="suggest" hidden style="min-height:36px;padding:4px 10px;font-size:13px">Suggest from objectives</button>':''}${f==='differentiation'?'<button type="button" class="btn ghost" id="diffBtn" style="min-height:36px;padding:4px 12px;font-size:13px;border-color:var(--blue2);color:var(--blue2)">✦ Suggest ideas</button>':''}</span>${h?`<em>${h}</em>`:''}<textarea id="f_${f}" rows="${f==='activities'?6:3}"></textarea>${f==='standards'?'<div class="chips" id="stdChips"></div>':''}</label>`).join('')}
     <fieldset class="after"><legend>After teaching</legend>
       <div class="stat" role="radiogroup" aria-label="How did the lesson go?">
@@ -1158,7 +1165,7 @@ function openDay(k){
     </div>
    </div>
    <div class="foot" id="foot"></div>`;
-  $('#f_title').value=p.title||'';for(const [f] of FIELDS)$('#f_'+f).value=p[f]||'';setStatusUI(p.status||'');$('#f_reflection').value=p.reflection||'';
+  $('#f_title').value=p.title||'';$('#f_minutes').value=p.minutes||'';$('#f_minutes').placeholder=ls.get('mins_'+cls.id,'')||'45';for(const [f] of FIELDS)$('#f_'+f).value=p[f]||'';setStatusUI(p.status||'');$('#f_reflection').value=p.reflection||'';
   S.open.base=planFields(S.plans[id]);
   if(isCollab(cls.id)){const mine=myProposal(cls.id,k);if(mine){restore(mine.plan||{},true);S.open.dirty=false;S.open.base=mine.base||S.open.base}}
   const dr0=draft.get(id);if(dr0){restore(dr0,true)}
@@ -1181,7 +1188,7 @@ function refreshDrawerHead(){
 function renderChips(){const codes=[...new Set(($('#f_standards')?.value||'').match(STD_RE)||[])];$('#stdChips').innerHTML=codes.map(c=>`<span class="chip">${esc(c)}</span>`).join('')}
 function setStatusUI(v){document.querySelectorAll('[name=st]').forEach(i=>i.checked=i.value===v)}
 function getStatusUI(){return (document.querySelector('[name=st]:checked')||{}).value||''}
-function collect(){const p=S.open.p;p.title=$('#f_title').value;for(const [f] of FIELDS)p[f]=$('#f_'+f).value;p.status=getStatusUI();p.reflection=$('#f_reflection').value;p.cls=S.cur;p.date=S.open.date;return p}
+function collect(){const p=S.open.p;p.title=$('#f_title').value;p.minutes=$('#f_minutes').value;for(const [f] of FIELDS)p[f]=$('#f_'+f).value;p.status=getStatusUI();p.reflection=$('#f_reflection').value;p.cls=S.cur;p.date=S.open.date;return p}
 function flush(){
   if(!S.open||!S.open.dirty)return;clearTimeout(saveT);
   if(isCollab(S.cur)){proposeFromEditor();return}
@@ -1238,7 +1245,7 @@ function wireDrawer(){
     $('#keepBtn').onclick=()=>footBar();$('#keepBtn').focus();
     $('#yesDel').onclick=()=>{const id=S.open.id;draft.del(id);delete S.plans[id];write('plans',id,null);S.open.dirty=false;render();shut();toast('Plan deleted')}};
   $('#suggest').onclick=suggestStandards;
-  $('#diffBtn').onclick=aiDiff;
+  $('#diffBtn').onclick=aiDiff;$('#genBtn').onclick=genPlan;
   document.querySelectorAll('[name=st]').forEach(i=>i.onchange=touch);
   $('#obsBtn').onclick=openObs;
   if($('#shiftBtn'))$('#shiftBtn').onclick=()=>guard(()=>{if(S.open)askShift()});
@@ -1268,9 +1275,9 @@ function doShift(scope){
     const after={};for(const c in prevKeys)after[c]=Object.keys(S.plans).filter(k=>k.startsWith(c+'_'));
     S.plans=before.plans;S.dayTypes=before.dayTypes;saveLocal();for(const c in after){pushWholeClass(c,after[c]);bossResync(c)}render();toast('Shift undone')}});
 }
-function snap(){const o={title:$('#f_title').value,status:getStatusUI(),reflection:$('#f_reflection').value};for(const [f] of FIELDS)o[f]=$('#f_'+f).value;return o}
-function restore(o,quiet){$('#f_title').value=o.title||'';for(const [f] of FIELDS)$('#f_'+f).value=o[f]||'';if('status' in o)setStatusUI(o.status||'');if('reflection' in o)$('#f_reflection').value=o.reflection||'';if(quiet){S.open.dirty=true;return}renderChips();touch()}
-function showUndo(t,alt){const m=$('#pdfMsg'),bs='min-height:32px;padding:2px 10px;font-size:13px;margin:4px 6px 0 0';
+function snap(){const o={title:$('#f_title').value,minutes:$('#f_minutes').value,status:getStatusUI(),reflection:$('#f_reflection').value};for(const [f] of FIELDS)o[f]=$('#f_'+f).value;return o}
+function restore(o,quiet){$('#f_title').value=o.title||'';if($('#f_minutes'))$('#f_minutes').value=o.minutes||'';for(const [f] of FIELDS)$('#f_'+f).value=o[f]||'';if('status' in o)setStatusUI(o.status||'');if('reflection' in o)$('#f_reflection').value=o.reflection||'';if(quiet){S.open.dirty=true;return}renderChips();touch()}
+function showUndo(t,alt,box){const m=box||$('#pdfMsg'),bs='min-height:32px;padding:2px 10px;font-size:13px;margin:4px 6px 0 0';
   m.innerHTML=`${esc(t)}<br>${alt?`<button type="button" class="btn ghost" id="altBtn" style="${bs}">${esc(alt.label)}</button>`:''}<button type="button" class="btn ghost" id="undoBtn" style="${bs}">Undo</button>`;
   if(alt)$('#altBtn').onclick=alt.fn;
   $('#undoBtn').onclick=()=>{if(undo){restore(undo);undo=null;m.textContent='Restored.'}}}
@@ -1278,7 +1285,7 @@ $('#scrim').onclick=close;
 $('#drawer').addEventListener('change',e=>{if(e.target.id!=='dayType'||!S.open)return;const k=S.open.date,v=e.target.value;
   if(v)S.dayTypes[k]=v;else delete S.dayTypes[k];write('settings','daytypes',{types:S.dayTypes});render();refreshDrawerHead();$('#dayType').focus();
   toast(v?`Marked as ${typeLabel(v)}`:'Using the district calendar for this day')});
-$('#drawer').addEventListener('input',e=>{if(S.open&&e.target.matches('textarea:not(#bcText),#f_title')){touch();if(e.target.id==='f_standards')renderChips()}});
+$('#drawer').addEventListener('input',e=>{if(S.open&&e.target.matches('textarea:not(#bcText),#f_title,#f_minutes')){touch();if(e.target.id==='f_standards')renderChips()}});
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&S.open&&!document.querySelector('dialog[open]'))close()});
 addEventListener('pagehide',()=>{if(S.open?.dirty&&!view)draft.set(S.open.id,snap())});
 
@@ -1368,6 +1375,47 @@ Reply with only the lines, each starting "- Support: ", "- English learners: ", 
     showUndo(`Added ${lines.length} AI-suggested differentiation ideas for this lesson. Edit them to fit your students, or tap Suggest ideas again for different ones.`)}
   catch(e){console.warn('AI diff failed',e);suggestDiff(false)}
   b.disabled=false;b.innerHTML=lbl;
+}
+/* ---------- generate a full plan with AI from the teacher's notes ---------- */
+async function genPlan(){
+  if(!S.open)return;const msg=$('#genMsg'),cls=S.classes[S.cur],b=$('#genBtn');
+  const notes={title:$('#f_title').value.trim()};for(const [f] of FIELDS)notes[f]=$('#f_'+f).value.trim();
+  if(!Object.values(notes).some(Boolean)){msg.textContent='Type a few notes first: at least a lesson title or an objective, plus anything else you already know.';$('#f_title').focus();return}
+  const mi=$('#f_minutes');let mins=parseInt(mi.value,10)||parseInt(ls.get('mins_'+cls.id,''),10)||45;mins=Math.max(5,Math.min(240,mins));
+  if(String(mins)!==mi.value){mi.value=mins;touch()}try{ls.set('mins_'+cls.id,String(mins))}catch(e){}
+  b.disabled=true;const lbl=b.innerHTML;b.innerHTML='<span class="spin"></span> Writing your plan…';msg.textContent='';
+  const sample=await within(sampleP,8000);
+  if(!sample){b.disabled=false;b.innerHTML=lbl;msg.textContent='AI isn\'t available right now. Check your connection and try again.';return}
+  const day=parseKey(S.open.date).toLocaleDateString(undefined,{weekday:'long',month:'long',day:'numeric',year:'numeric'});
+  const show=v=>v||'(blank)';
+  const prompt=`You are an expert New Jersey teacher and instructional coach. Write a complete, ready-to-teach daily lesson plan for one ${mins}-minute class period.
+Class: ${cls.name}${cls.subject?' ('+cls.subject+')':''}. Date: ${day}.
+The teacher's notes for each section are below. Treat them as the teacher's intent: keep every idea, activity, standard and material they mention, then expand and organize them. Fill in any blank sections so they fit this lesson.
+TEACHER NOTES
+Title: ${show(notes.title)}
+${FIELDS.map(([f,l])=>`${l}: ${show(notes[f])}`).join('\n')}
+
+Return ONLY a JSON object with string keys "title", "objectives", "standards", "materials", "activities", "assessment", "differentiation".
+Rules:
+- Every section is short, clear, teacher-ready bullet lines, each starting with "- ".
+- title: a short lesson title (keep the teacher's title if they gave one).
+- objectives: 1 to 3 measurable objectives, each starting with a verb.
+- standards: New Jersey Student Learning Standards (NJSLS) codes with a short description, one per line. Keep any the teacher gave. If none were given, add the 1 to 3 best-matching current NJSLS codes and end each of those lines with " (suggested)".
+- materials: a concise list of everything the activities need.
+- activities: the lesson in order, one step per line, formatted "- Step name (N min): what the teacher and students do". The minutes of all steps must add up to exactly ${mins}. Include an opening or warm-up, instruction, practice and closure, scaled to the time available.
+- assessment: how understanding is checked during the lesson and at the end, with one sample exit question.
+- differentiation: 3 or 4 lines starting "- Support: ", "- English learners: ", "- Enrichment: " and optionally "- Accommodations: ", each specific to this lesson.
+- Pitch everything at the grade level the class name suggests. Do not include student names.`;
+  let r=null;try{r=await sample.json(prompt)}catch(e){console.warn('AI plan failed',e)}
+  b.disabled=false;b.innerHTML=lbl;
+  if(!r||typeof r!=='object'||!FIELDS.some(([f])=>r[f])){msg.textContent='The AI couldn\'t write a plan just now. Please try again in a moment.';return}
+  const val=x=>(Array.isArray(x)?x.map(y=>String(y).trim().replace(/^(?!- )/,'- ')).join('\n'):(x==null?'':String(x))).trim();
+  undo=snap();
+  if(!notes.title&&val(r.title))$('#f_title').value=val(r.title).replace(/^- /,'').slice(0,140);
+  let n=0;for(const [f] of FIELDS){const v=val(r[f]);if(v){const el=$('#f_'+f);el.value=v;n++;el.style.height='auto';el.style.height=Math.min(el.scrollHeight+4,520)+'px'}}
+  renderChips();touch();
+  const tot=($('#f_activities').value.match(/\((\d+)\s*min/gi)||[]).reduce((a,x)=>a+parseInt(x.replace(/\D/g,''),10),0);
+  showUndo(`Generated a ${mins}-minute plan from your notes (${n} of 6 sections). ${tot&&tot!==mins?`The activity timings add up to ${tot} minutes, so adjust them to fit. `:''}Review and edit each section before saving.`,null,msg);
 }
 /* ---------- PDF extraction ---------- */
 const STD_RE=/\b(?:NJSLS[-\s]?[A-Z]*\s*)?(?:[A-Z]{1,4}\.(?:K|\d{1,2})\.\d{1,2}[A-Za-z]?(?:\.[A-Za-z0-9]+)*|(?:K|\d{1,2})\.[A-Z]{1,4}(?:\.[A-Z])?\.\d{1,2}[a-z]?|\d\.\d\.(?:\d{1,2}|K)\.[A-Za-z]{1,8}\.\d{1,2}|(?:K|\d|MS|HS)-[A-Z]{2,4}\d-\d{1,2}|\d\.\d\.\d{1,2}\.[A-Za-z]+\.?\d*)\b/g;
@@ -1665,7 +1713,7 @@ function planView(p,secs){
   const SL={taught:'✓ Taught',partial:'½ Partly taught',reteach:'↻ Needs reteach'};
   if(!p||!(p.title||p.status||(p.reflection||'').trim()||secs.some(([f])=>(p[f]||'').trim())))return '<p class="none">No lesson planned for this day.</p>';
   const after=(p.status||(p.reflection||'').trim())?`<section class="sec"><h4><b>✎</b>After teaching</h4>${p.status?`<p><strong class="st ${p.status}">${SL[p.status]||''}</strong></p>`:''}${(p.reflection||'').trim()?fmtText(p.reflection):''}</section>`:'';
-  return (p.title?`<h3 class="ptitle">${esc(p.title)}</h3>`:'')+secs.map(([f,l],i)=>{const v=(p[f]||'').trim();
+  return (p.title?`<h3 class="ptitle">${esc(p.title)}</h3>`:'')+(p.minutes?`<p class="plen">${esc(p.minutes)}-minute lesson</p>`:'')+secs.map(([f,l],i)=>{const v=(p[f]||'').trim();
     return `<section class="sec"><h4><b>${i+1}</b>${esc(l)}</h4>${v?fmtText(v):'<p class="none">Not filled in</p>'}</section>`}).join('')+after;
 }
 let view=false;try{view=localStorage.getItem('lp_view')==='1'}catch{}
