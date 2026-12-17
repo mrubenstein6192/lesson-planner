@@ -296,6 +296,24 @@ button.rcd{cursor:pointer}button.rcd:hover{outline:2px solid var(--blue2);outlin
 .rcal.sm .rcp,.rcal.sm .rcc{display:none}
 .rcal.sm button.rcd::after{content:"";width:7px;height:7px;border-radius:50%;background:var(--blue2)}
 .rday{display:flex;flex-wrap:wrap;gap:6px;margin:-4px 0 12px}.rday .btn{min-height:36px;font-size:13px;border-left:4px solid var(--c)}.rday .btn[aria-pressed=true]{background:color-mix(in srgb,var(--c) 16%,transparent);font-weight:700}
+
+.rvb.ok{background:#1f8a4c;color:#fff}.rvb.ok.old{background:var(--soft);color:var(--mute);outline:1px dashed var(--mute)}
+.rvline{font-weight:600;color:#1f8a4c!important}.rvline.old{color:var(--mute)!important}
+.rvw{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;padding:10px 12px;margin:0 0 12px;border-radius:10px;background:var(--soft);font-size:14px}
+.rvw.ok{background:color-mix(in srgb,#1f8a4c 14%,transparent);font-weight:600}.rvw.old{outline:1px dashed var(--mute)}
+.rvw .btn{min-height:40px}.rvw span{color:var(--ink)}
+.rk{font-style:normal;font-weight:700;color:#1f8a4c;margin-left:6px}.rk.old{color:var(--mute);font-weight:600}
+.rck{font-style:normal;color:#1f8a4c;margin-left:4px;font-weight:800}
+#searchDlg{width:min(760px,calc(100% - 24px));max-height:calc(100dvh - 40px)}
+#searchDlg form{max-height:calc(100dvh - 40px)}
+.srh{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.srow{display:flex;flex-wrap:wrap;gap:8px}.srow input{flex:1 1 240px;min-width:0}.srow select{flex:0 1 200px;min-width:0}
+.sres{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:6px;overflow:auto;min-height:0;flex:1}
+.sres button{display:grid;grid-template-columns:auto minmax(0,1fr);gap:2px 10px;width:100%;text-align:left;border:1px solid var(--line);border-left:5px solid var(--c);background:var(--card);color:var(--ink);border-radius:10px;padding:10px 12px;font:inherit;font-size:14px;cursor:pointer;min-height:44px}
+.sres button:hover,.sres button:focus-visible{outline:2px solid var(--blue2);outline-offset:-2px}
+.sres .sd{font-weight:700}.sres .sc{color:var(--mute);text-align:right}
+.sres b{grid-column:1/-1;font-size:15px}.sres .sn{grid-column:1/-1;color:var(--mute);overflow-wrap:anywhere}.sres .sn em{font-style:normal;font-weight:600}
+.sres mark{background:var(--sun);color:var(--sunink);border-radius:3px;padding:0 2px}
 .acct{display:flex;flex-wrap:wrap;align-items:center;justify-content:flex-end;gap:6px 10px;font-size:14px;color:#cfdaf5}
 .acct span{overflow-wrap:anywhere}
 .acct button{background:none;border:1px solid rgba(255,255,255,.55);color:#fff;border-radius:10px;min-height:40px;padding:4px 14px;font-weight:600;font-size:14px}
@@ -351,6 +369,7 @@ button.rcd{cursor:pointer}button.rcd:hover{outline:2px solid var(--blue2);outlin
     </div>
     <div class="tools">
       <div class="seg" role="group" aria-label="Mode"><button id="modeEdit" aria-pressed="true">Edit</button><button id="modeView" aria-pressed="false">View</button></div>
+      <button class="btn" id="searchBtn" aria-keyshortcuts="/" title="Search all plans (press /)">Search</button>
       <button class="btn" id="bossBtn">Share with my boss</button>
       <button class="btn" id="districtBtn">District calendar</button>
       <button class="btn" id="classesBtn">Manage classes</button>
@@ -395,6 +414,9 @@ button.rcd{cursor:pointer}button.rcd:hover{outline:2px solid var(--blue2);outlin
 
 <dialog id="bossDlg" aria-labelledby="bossH"><form method="dialog" id="bossForm"><div id="bossBody" style="display:flex;flex-direction:column;gap:14px"></div></form></dialog>
 <section class="rdr" id="rdr" hidden aria-labelledby="rdrH"></section>
+<dialog id="searchDlg" aria-labelledby="sH"><form method="dialog" id="sForm"><div class="srh"><h3 id="sH">Search your plans</h3><button class="ib" value="close" aria-label="Close search">×</button></div>
+<div class="srow"><label class="sr" for="sQ">Search words</label><input id="sQ" type="text" inputmode="search" placeholder="e.g. fractions, lab, Socratic seminar" autocomplete="off" enterkeyhint="search"><label class="sr" for="sCls">Class</label><select id="sCls"></select></div>
+<p id="sInfo" aria-live="polite"></p><ul class="sres" id="sRes"></ul></form></dialog>
 <dialog id="shareDlg"><form method="dialog"><div id="shareBody"></div><div class="row"><button class="btn ghost" value="close">Done</button></div></form></dialog>
 
 <dialog id="backupDlg"><form method="dialog">
@@ -681,7 +703,7 @@ function renderShare(){
   if($('#shStop'))$('#shStop').onclick=e=>{const t=e.currentTarget;if(t.dataset.sure){$('#shareDlg').close();stopSharing(cid)}else{t.dataset.sure='1';t.textContent='Stop sharing? People you added lose access. Your copy stays here.'}};
 }
 /* ---------- share with my boss: supervisors can read and comment, never edit ---------- */
-const BOSS={mine:[],theirs:[],cmts:{},cUnsub:{},unsubs:[],seeded:{},rd:null,rdUnsub:null,note:'',loadedMine:false,loadedTheirs:false};
+const BOSS={mine:[],theirs:[],cmts:{},marks:{},cUnsub:{},unsubs:[],seeded:{},rd:null,rdUnsub:null,note:'',loadedMine:false,loadedTheirs:false};
 const RKINDS=[['day','One day'],['week','One week'],['month','One month'],['year','Whole school year']];
 const RHINT={day:'Which day',week:'Any day in that week',month:'Any day in that month',year:'Any day in that school year'};
 const rid36=p=>p+Date.now().toString(36)+Math.random().toString(36).slice(2,7);
@@ -726,18 +748,36 @@ function bossStart(u){const f=CLOUD.sdk,email=(u.email||'').toLowerCase(),col=f.
 }
 function pruneComments(){for(const id of Object.keys(BOSS.cUnsub))if(!BOSS.mine.some(r=>r.id===id)&&!BOSS.theirs.some(r=>r.id===id))unwatchComments(id)}
 function bossStop(){for(const x of BOSS.unsubs)try{x()}catch{};BOSS.unsubs=[];for(const id of Object.keys(BOSS.cUnsub))unwatchComments(id);
-  BOSS.mine=[];BOSS.theirs=[];BOSS.cmts={};BOSS.loadedMine=BOSS.loadedTheirs=false;closeReader();renderBossBar()}
+  BOSS.mine=[];BOSS.theirs=[];BOSS.cmts={};BOSS.marks={};BOSS.loadedMine=BOSS.loadedTheirs=false;closeReader();renderBossBar()}
 function watchComments(rv){const f=CLOUD.sdk;
   BOSS.cUnsub[rv.id]=f.onSnapshot(f.collection(CLOUD.db,'lp_reviews',rv.id,'comments'),qs=>{
-    const uid=CLOUD.user?.uid,list=qs.docs.map(d=>({id:d.id,...d.data()})).sort((a,b)=>(a.at||'').localeCompare(b.at||''));
-    const had=BOSS.cmts[rv.id];BOSS.cmts[rv.id]=list;
+    const uid=CLOUD.user?.uid,all=qs.docs.map(d=>({id:d.id,...d.data()})).sort((a,b)=>(a.at||'').localeCompare(b.at||'')),list=all.filter(c=>c.kind!=='rev'),marks=all.filter(c=>c.kind==='rev');
+    const had=BOSS.cmts[rv.id];BOSS.cmts[rv.id]=list;BOSS.marks[rv.id]=marks;
+    if(rv.owner===uid){const sm=ls.get('bossSeenM',{}),lm=sm[rv.id]||'',fm=marks.filter(c=>c.by!==uid&&(c.at||'')>lm);
+      if(fm.length){if(lm&&!(BOSS.rd&&BOSS.rd.id===rv.id))toast(`${fm[fm.length-1].byName||rv.bossEmail} marked ${fm.length===1?'a lesson plan':fm.length+' lesson plans'} as reviewed`);sm[rv.id]=fm[fm.length-1].at;ls.set('bossSeenM',sm)}}
     if(rv.owner===uid){const seen=ls.get('bossSeen',{}),last=seen[rv.id]||'',fresh=list.filter(c=>c.by!==uid&&(c.at||'')>last);
       if(fresh.length){if(!(BOSS.rd&&BOSS.rd.id===rv.id))toast(`${fresh[fresh.length-1].byName||rv.bossEmail} left ${fresh.length===1?'a comment':fresh.length+' comments'} on your lesson plans`);seen[rv.id]=fresh[fresh.length-1].at;ls.set('bossSeen',seen)}}
     else if(had&&list.some(c=>c.by!==uid&&!had.some(h=>h.id===c.id)))toast(`${rv.ownerName||'The teacher'} replied on their lesson plans`);
     render();if(S.open)refreshBossComments();if(BOSS.rd?.id===rv.id)renderReader();renderBossIfOpen()},
     e=>{if(!/permission/.test(e?.code||''))cloudErr(e)})}
-function unwatchComments(id){try{BOSS.cUnsub[id]?.()}catch{};delete BOSS.cUnsub[id];delete BOSS.cmts[id]}
+function unwatchComments(id){try{BOSS.cUnsub[id]?.()}catch{};delete BOSS.cUnsub[id];delete BOSS.cmts[id];delete BOSS.marks[id]}
 function bossCount(cid,k){const uid=CLOUD.user?.uid;let n=0;for(const rv of BOSS.mine)if(inRv(rv,cid,k))n+=(BOSS.cmts[rv.id]||[]).filter(c=>c.cls===cid&&c.date===k&&c.by!==uid).length;return n}
+/* reviewed marks (stored as comments with kind:'rev') */
+const planSig=p=>{const t=JSON.stringify([(p?.title||'').trim()].concat(FIELDS.map(([f])=>(p?.[f]||'').trim())));let h=0;for(let i=0;i<t.length;i++)h=(h*31+t.charCodeAt(i))|0;return (h>>>0).toString(36)};
+function markOf(rid,cls,date){const l=(BOSS.marks[rid]||[]).filter(m=>m.cls===cls&&m.date===date);return l[l.length-1]||null}
+function revOf(rid,p){const m=p&&markOf(rid,p.cls,p.date);return m?{m,stale:m.sig!==planSig(p)}:null}
+function teacherRev(cid,k){const p=S.plans[cid+'_'+k];if(!p||!hasContent(p))return null;let best=null;
+  for(const rv of BOSS.mine)if(inRv(rv,cid,k)){const m=markOf(rv.id,cid,k);if(m&&(!best||(m.at||'')>(best.at||'')))best=m}
+  return best?{m:best,stale:best.sig!==planSig({...p,cls:cid,date:k})}:null}
+function revBadge(cid,k){const r=teacherRev(cid,k);return r?`<span class="rvb ok${r.stale?' old':''}">${r.stale?'Edited after review':'✓ Reviewed'}</span>`:''}
+function revLabel(cid,k){const r=teacherRev(cid,k);return r?(r.stale?', edited after your supervisor reviewed it':', reviewed by your supervisor'):''}
+const shortDay=a=>a?new Date(a).toLocaleDateString(undefined,{month:'short',day:'numeric'}):'';
+async function markReviewed(rid,plans){const f=CLOUD.sdk,u=CLOUD.user;if(!f||!u){toast('Sign in first.');return false}const ops=[];
+  for(const p of plans){for(const o of (BOSS.marks[rid]||[]).filter(m=>m.cls===p.cls&&m.date===p.date&&m.by===u.uid))ops.push(['d',o.id]);
+    ops.push(['s',rid36('r'),{kind:'rev',cls:p.cls,date:p.date,text:'',sig:planSig(p),by:u.uid,byEmail:(u.email||'').toLowerCase(),byName:myName(),at:nowIso()}])}
+  try{for(let i=0;i<ops.length;i+=400){const b=f.writeBatch(CLOUD.db);for(const [t,id,d] of ops.slice(i,i+400)){const ref=f.doc(CLOUD.db,'lp_reviews',rid,'comments',id);t==='d'?b.delete(ref):b.set(ref,d)}await b.commit()}return true}catch(e){cloudErr(e);return false}}
+async function unmarkReviewed(rid,cls,date){const f=CLOUD.sdk,u=CLOUD.user;if(!f||!u)return;const l=(BOSS.marks[rid]||[]).filter(m=>m.cls===cls&&m.date===date&&m.by===u.uid);
+  try{const b=f.writeBatch(CLOUD.db);for(const o of l)b.delete(f.doc(CLOUD.db,'lp_reviews',rid,'comments',o.id));await b.commit()}catch(e){cloudErr(e)}}
 function cmtHTML(c){const uid=CLOUD.user?.uid,can=c.by===uid;
   return `<div class="cmt${c.by===uid?' me':''}"><b>${esc(c.by===uid?'You':(c.byName||c.byEmail||''))}</b><time>${esc(when(c.at))}</time>${can?`<button type="button" class="linkbtn" data-cdel="${esc(c.rid+'|'+c.id)}">Delete</button>`:''}<p>${esc(c.text)}</p></div>`}
 function keepText(id,fn){const t=$('#'+id),v=t?.value||'',fo=document.activeElement===t;fn();const n=$('#'+id);if(n&&v){n.value=v}if(n&&fo)n.focus()}
@@ -745,7 +785,7 @@ function refreshBossComments(){const el=$('#bossC');if(!el||!S.open)return;const
   const rvs=BOSS.mine.filter(rv=>inRv(rv,cid,k));if(!rvs.length){el.innerHTML='';return}
   const list=rvs.flatMap(rv=>(BOSS.cmts[rv.id]||[]).filter(c=>c.cls===cid&&c.date===k).map(c=>({...c,rid:rv.id}))).sort((a,b)=>(a.at||'').localeCompare(b.at||''));
   const who=[...new Set(rvs.map(r=>r.bossEmail))].join(', '),rid=(list[list.length-1]||{}).rid||rvs[0].id;
-  keepText('bcText',()=>{el.innerHTML=`<div class="cmts"><h4>Comments from your supervisor</h4><p>Shared with ${esc(who)}. They can read this plan and comment, but can't change it.</p>${list.map(c=>cmtHTML(c,true)).join('')||'<p>No comments on this day yet.</p>'}
+  keepText('bcText',()=>{el.innerHTML=`<div class="cmts"><h4>Comments from your supervisor</h4><p>Shared with ${esc(who)}. They can read this plan and comment, but can't change it.</p>${(r=>r?`<p class="rvline${r.stale?' old':''}">${r.stale?`${esc(r.m.byName||r.m.byEmail||'Your supervisor')} reviewed this on ${esc(shortDay(r.m.at))}. You've edited it since.`:`✓ Reviewed by ${esc(r.m.byName||r.m.byEmail||'your supervisor')} on ${esc(shortDay(r.m.at))}`}</p>`:'')(teacherRev(cid,k))}${list.map(c=>cmtHTML(c,true)).join('')||'<p>No comments on this day yet.</p>'}
     <label class="f" style="margin:0"><span class="sr">Your reply</span><textarea id="bcText" rows="2" placeholder="${list.length?'Reply to your supervisor':'Add a note for your supervisor'}"></textarea></label>
     <div class="row"><button type="button" class="btn" id="bcPost" data-rid="${esc(rid)}">Post</button></div></div>`})}
 async function postComment(rid,cls,date,text){const f=CLOUD.sdk,u=CLOUD.user;text=(text||'').trim();if(!text)return false;if(!u||!f){toast('Sign in to comment.');return false}
@@ -767,11 +807,18 @@ function rdrCal(R,rv,cm,selK,gen){const d0=parseKey(rv.from),y=R.cy??d0.getFullY
   let h=`<section class="rcal${R.small?' sm':''}" aria-label="Calendar"><div class="rch"><button type="button" class="ib" data-rcm="-1" ${ym<=minM?'disabled':''} aria-label="Previous month">‹</button><h3>${MONTHS[m]} ${y}</h3><button type="button" class="ib" data-rcm="1" ${ym>=maxM?'disabled':''} aria-label="Next month">›</button>
     <div class="rcb">${R.small?'<button type="button" class="btn" data-rbig="1">Enlarge calendar</button>':''}<button type="button" class="btn ghost" data-rsel="|" aria-pressed="${selK==='|'}">General comments${gen?' ('+gen+')':''}</button></div></div><div class="rcg">`+DOW.map(d=>`<div class="rdw">${d}</div>`).join('');
   for(let i=0;i<42;i++){const d=new Date(start);d.setDate(start.getDate()+i);if(i===35&&d.getMonth()!==m)break;
-    const k=dkey(d),ps=by[k]||[],nc=cm.filter(c=>c.date===k).length,on=ps.some(p=>p.cls+'|'+k===selK);
+    const k=dkey(d),ps=by[k]||[],nc=cm.filter(c=>c.date===k).length,on=ps.some(p=>p.cls+'|'+k===selK),rvd=ps.length&&ps.every(p=>{const r=revOf(rv.id,p);return r&&!r.stale});
     const cl=['rcd',d.getMonth()!==m&&'out',d.getDay()%6===0&&'wk',(k<rv.from||k>rv.to)&&'nr',on&&'on'].filter(Boolean).join(' ');
-    const inner=`<span class="n">${d.getDate()}</span>`+ps.map(p=>`<span class="rcp" data-rsel="${esc(p.cls+'|'+k)}" style="--c:${esc(rv.classes?.[p.cls]?.color||'#2a56b8')}">${esc(p.title||firstLine(p.objectives)||'Lesson plan')}</span>`).join('')+(nc?`<span class="rcc">${nc===1?'1 comment':nc+' comments'}</span>`:'');
-    h+=ps.length?`<button type="button" class="${cl}" data-rsel="${esc(ps[0].cls+'|'+k)}" aria-pressed="${on}" aria-label="${esc(fmtDay(k)+': '+ps.map(p=>p.title||'Lesson plan').join(', ')+(nc?', '+nc+(nc===1?' comment':' comments'):''))}">${inner}</button>`:`<div class="${cl}">${inner}</div>`}
+    const inner=`<span class="n">${d.getDate()}${rvd?'<i class="rck" aria-hidden="true">✓</i>':''}</span>`+ps.map(p=>`<span class="rcp" data-rsel="${esc(p.cls+'|'+k)}" style="--c:${esc(rv.classes?.[p.cls]?.color||'#2a56b8')}">${esc(p.title||firstLine(p.objectives)||'Lesson plan')}</span>`).join('')+(nc?`<span class="rcc">${nc===1?'1 comment':nc+' comments'}</span>`:'');
+    h+=ps.length?`<button type="button" class="${cl}" data-rsel="${esc(ps[0].cls+'|'+k)}" aria-pressed="${on}" aria-label="${esc(fmtDay(k)+': '+ps.map(p=>p.title||'Lesson plan').join(', ')+(nc?', '+nc+(nc===1?' comment':' comments'):'')+(rvd?', reviewed':''))}">${inner}</button>`:`<div class="${cl}">${inner}</div>`}
   return h+`</div>${R.plans&&!R.plans.length?'<p class="none" style="padding:10px 12px;margin:0">No lesson plans in these dates yet.</p>':''}</section>`}
+function revBox(rv,p,own){const r=revOf(rv.id,p),who=r?(own?esc(r.m.byName||r.m.byEmail||'Your supervisor'):'You'):'';
+  if(own)return `<div class="rvw${r?(r.stale?' old':' ok'):''}">${r?(r.stale?`${who} reviewed this on ${esc(shortDay(r.m.at))}. You've edited it since.`:`✓ Reviewed by ${who} on ${esc(shortDay(r.m.at))}`):'Not marked as reviewed yet.'}</div>`;
+  if(!r)return `<div class="rvw"><button type="button" class="btn pri" data-rmark="1">Mark as reviewed</button><span>Lets ${esc(rv.ownerName||'the teacher')} know you've read this plan.</span></div>`;
+  if(r.stale)return `<div class="rvw old"><span>You reviewed this on ${esc(shortDay(r.m.at))}, but it has been edited since.</span><button type="button" class="btn pri" data-rmark="1">Mark reviewed again</button></div>`;
+  return `<div class="rvw ok"><span>✓ You reviewed this on ${esc(shortDay(r.m.at))}</span><button type="button" class="linkbtn" data-runmark="1">Undo</button></div>`}
+function revAll(rv,plans,own){if(!plans.length)return '';const done=plans.filter(p=>{const r=revOf(rv.id,p);return r&&!r.stale}).length,left=plans.length-done;
+  return `<div class="rvw${left?'':' ok'}"><span>${done} of ${plans.length} ${plans.length===1?'plan':'plans'} reviewed</span>${!own&&left?`<button type="button" class="btn" data-rmarkall="1">Mark ${left===plans.length?'all '+left:'the other '+left} as reviewed</button>`:''}</div>`}
 function renderReader(){const R=BOSS.rd,el=$('#rdr');if(!R||!el)return;const rv=R.rv,uid=CLOUD.user?.uid,own=rv.owner===uid,cm=BOSS.cmts[rv.id]||[];
   const items=[{k:'|',p:null}].concat((R.plans||[]).map(p=>({k:p.cls+'|'+p.date,p})));
   if((R.sel==null&&R.plans)||(R.sel!=null&&R.plans&&!items.some(i=>i.k===R.sel)))R.sel=(items[1]||items[0]).k;
@@ -789,11 +836,11 @@ function renderReader(){const R=BOSS.rd,el=$('#rdr');if(!R||!el)return;const rv=
       ${rv.note?`<div class="rnote">${esc(rv.note)}</div>`:''}</header>
     <div class="rb pad${useCal?' calm':''}${useCal&&R.small?' sm':''}">${canCal?`<div class="rtool"><div class="seg" role="group" aria-label="How to show the plans"><button type="button" data-rmode="list" aria-pressed="${!useCal}">List</button><button type="button" data-rmode="cal" aria-pressed="${useCal}">Calendar</button></div></div>`:''}
       ${useCal?rdrCal(R,rv,cm,selK,cnt('|')):`<nav class="rl" aria-label="Lesson plans">${items.map(i=>{const n=cnt(i.k),c=i.p&&rv.classes?.[i.p.cls];
-        return `<button type="button" data-rsel="${esc(i.k)}" aria-current="${i.k===selK}"><time>${i.p?esc(fmtDay(i.p.date)):'All'}</time><span>${i.p?esc(i.p.title||firstLine(i.p.objectives)||'Lesson plan'):'General comments'}</span><small>${i.p&&cols.length>1?esc(c?.name||'')+' · ':''}${n?n+(n===1?' comment':' comments'):i.p?'':'About all of these plans'}</small></button>`}).join('')}
+        return `<button type="button" data-rsel="${esc(i.k)}" aria-current="${i.k===selK}"><time>${i.p?esc(fmtDay(i.p.date)):'All'}</time><span>${i.p?esc(i.p.title||firstLine(i.p.objectives)||'Lesson plan'):'General comments'}</span><small>${i.p&&cols.length>1?esc(c?.name||'')+' · ':''}${n?n+(n===1?' comment':' comments'):i.p?'':'About all of these plans'}${i.p?(r=>r?`<em class="rk${r.stale?' old':''}">${r.stale?'Edited since review':'✓ Reviewed'}</em>`:'')(revOf(rv.id,i.p)):''}</small></button>`}).join('')}
         ${R.plans&&!R.plans.length?'<p class="none" style="padding:8px">No lesson plans in these dates yet.</p>':''}${R.plans?'':'<p class="none" style="padding:8px">Loading…</p>'}</nav>`}
       <section class="rp" id="rpanel" aria-live="polite"><span class="ro">Comment only</span>
-        ${sel.p?`<h3 style="margin:0">${esc(parseKey(sdate).toLocaleDateString(undefined,{weekday:'long',month:'long',day:'numeric',year:'numeric'}))}</h3><p style="margin:2px 0 12px;color:var(--mute)">${esc(cl?.name||'')}${cl?.subject?' · '+esc(cl.subject):''}</p>${dayPs.length>1?`<div class="rday" role="group" aria-label="Classes on this day">${dayPs.map(p=>{const c=rv.classes?.[p.cls];return `<button type="button" class="btn ghost" style="--c:${esc(c?.color||'#2a56b8')}" data-rsel="${esc(p.cls+'|'+p.date)}" aria-pressed="${p.cls+'|'+p.date===selK}">${esc(c?.name||'Class')}</button>`}).join('')}</div>`:''}<div class="pv" style="--c:${esc(cl?.color||'var(--blue2)')}">${planView(sel.p,FIELDS)}</div>`
-          :`<h3 style="margin:0 0 6px">General comments</h3><p style="margin:0;color:var(--mute)">Comments about ${esc(rv.label)} as a whole.</p>`}
+        ${sel.p?`<h3 style="margin:0">${esc(parseKey(sdate).toLocaleDateString(undefined,{weekday:'long',month:'long',day:'numeric',year:'numeric'}))}</h3><p style="margin:2px 0 12px;color:var(--mute)">${esc(cl?.name||'')}${cl?.subject?' · '+esc(cl.subject):''}</p>${dayPs.length>1?`<div class="rday" role="group" aria-label="Classes on this day">${dayPs.map(p=>{const c=rv.classes?.[p.cls];return `<button type="button" class="btn ghost" style="--c:${esc(c?.color||'#2a56b8')}" data-rsel="${esc(p.cls+'|'+p.date)}" aria-pressed="${p.cls+'|'+p.date===selK}">${esc(c?.name||'Class')}</button>`}).join('')}</div>`:''}${revBox(rv,sel.p,own)}<div class="pv" style="--c:${esc(cl?.color||'var(--blue2)')}">${planView(sel.p,FIELDS)}</div>`
+          :`<h3 style="margin:0 0 6px">General comments</h3><p style="margin:0;color:var(--mute)">Comments about ${esc(rv.label)} as a whole.</p>${revAll(rv,R.plans||[],own)}`}
         <div class="cmts"><h4>Comments</h4>${thread}
           <label class="f" style="margin:0"><span class="sr">Your comment</span><textarea id="rcText" rows="3" placeholder="${own?'Reply to your supervisor':'Write a comment for '+esc(rv.ownerName||'the teacher')}"></textarea></label>
           <div class="row"><button type="button" class="btn pri" id="rcPost">Post comment</button></div></div></section></div>`});
@@ -857,6 +904,9 @@ $('#bossBody').addEventListener('click',async e=>{const t=e.target.closest('butt
   else if(t.dataset.bstop){if(t.dataset.sure)stopBoss(t.dataset.bstop);else{t.dataset.sure='1';t.textContent='Stop sharing? They lose access and comments are deleted.'}}});
 document.addEventListener('click',async e=>{const t=e.target.closest('button');if(!t)return;
   if(t.dataset.rdopen)openReader(t.dataset.rdopen);
+  else if(t.dataset.rmark&&BOSS.rd){const R=BOSS.rd,p=(R.plans||[]).find(x=>x.cls+'|'+x.date===R.sel);if(!p)return;t.disabled=true;if(await markReviewed(R.id,[p]))toast('Marked as reviewed');t.disabled=false}
+  else if(t.dataset.runmark&&BOSS.rd){const [c,d]=(BOSS.rd.sel||'|').split('|');t.disabled=true;await unmarkReviewed(BOSS.rd.id,c,d)}
+  else if(t.dataset.rmarkall&&BOSS.rd){const R=BOSS.rd,l=(R.plans||[]).filter(p=>{const r=revOf(R.id,p);return !r||r.stale});t.disabled=true;if(await markReviewed(R.id,l))toast(l.length===1?'Marked 1 plan as reviewed':`Marked ${l.length} plans as reviewed`);t.disabled=false}
   else if(t.dataset.rmode&&BOSS.rd){BOSS.rd.mode=t.dataset.rmode;ls.set('rdrMode',t.dataset.rmode);renderReader()}
   else if(t.dataset.rbig&&BOSS.rd){BOSS.rd.small=false;renderReader();$('.rcal')?.scrollIntoView({block:'nearest',behavior:'smooth'})}
   else if(t.dataset.rcm&&BOSS.rd){const R=BOSS.rd,d=new Date(R.cy,R.cm+ +t.dataset.rcm,1);R.cy=d.getFullYear();R.cm=d.getMonth();renderReader()}
@@ -1056,10 +1106,10 @@ function render(){checkBackup&&setTimeout(checkBackup,0);
     if(i===35&&d.getMonth()!==S.m)break;
     const k=dkey(d),evs=eventsOn(k),closed=dayClosed(k,re),t=S.dayTypes[k]||'',p=cls&&S.plans[`${cls.id}_${k}`],pend=cls?(CLOUD.props[cls.id]||[]).filter(x=>x.date===k).length:0,bc=cls?bossCount(cls.id,k):0;
     const cl=['day',d.getMonth()!==S.m&&'out',(d.getDay()%6===0)&&'wk',closed&&'closed',t&&t!=='closed'&&typeClass(t),k===TODAY&&'today'].filter(Boolean).join(' ');
-    const label=`${MONTHS[d.getMonth()]} ${d.getDate()}${t?', '+typeLabel(t):closed?', no school':''}${p?', has plan':''}${p&&STATUS[p.status]?', '+STATUS[p.status][0]:''}${pend?(cls&&isCollab(cls.id)?', your suggested changes are waiting for review':', suggested changes to review'):''}${bc?', '+bc+' '+(bc===1?'comment':'comments')+' from your supervisor':''}`;
+    const label=`${MONTHS[d.getMonth()]} ${d.getDate()}${t?', '+typeLabel(t):closed?', no school':''}${p?', has plan':''}${p&&STATUS[p.status]?', '+STATUS[p.status][0]:''}${pend?(cls&&isCollab(cls.id)?', your suggested changes are waiting for review':', suggested changes to review'):''}${bc?', '+bc+' '+(bc===1?'comment':'comments')+' from your supervisor':''}${cls&&p&&hasContent(p)?revLabel(cls.id,k):''}`;
     h+=`<button class="${cl}" data-k="${k}" aria-label="${esc(label)}" style="--c:${esc(cls?.color||'#2a56b8')}"><span class="n">${d.getDate()}</span>`+
       (t?`<span class="ev t ${typeClass(t)}">${esc(typeLabel(t))}</span>`:'')+evs.slice(0,t?1:2).map(e=>`<span class="ev" title="${esc(e.title)}">${esc(e.title)}</span>`).join('')+
-      (p&&hasContent(p)?`<span class="pl">${STATUS[p.status]?`<i class="st ${p.status}" aria-hidden="true">${STATUS[p.status][1]}</i>`:''}${esc(p.title||firstLine(p.objectives)||'Lesson plan')}</span><span class="dot"></span>`:'')+(pend?`<span class="rvb${isCollab(cls.id)?' mine':''}">${isCollab(cls.id)?'Suggested':'Review'+(pend>1?' ('+pend+')':'')}</span>`:'')+(bc?`<span class="rvb cm">${bc===1?'1 comment':bc+' comments'}</span>`:'')+`</button>`;
+      (p&&hasContent(p)?`<span class="pl">${STATUS[p.status]?`<i class="st ${p.status}" aria-hidden="true">${STATUS[p.status][1]}</i>`:''}${esc(p.title||firstLine(p.objectives)||'Lesson plan')}</span><span class="dot"></span>`:'')+(pend?`<span class="rvb${isCollab(cls.id)?' mine':''}">${isCollab(cls.id)?'Suggested':'Review'+(pend>1?' ('+pend+')':'')}</span>`:'')+(bc?`<span class="rvb cm">${bc===1?'1 comment':bc+' comments'}</span>`:'')+(cls&&p&&hasContent(p)?revBadge(cls.id,k):'')+`</button>`;
   }
   $('#cal').innerHTML=h;renderBossBar();
 }
@@ -1690,6 +1740,34 @@ const dlP=Promise.resolve({save:async({filename,data})=>{const u=URL.createObjec
 function downloadMonth(cid,y,m){const keep=[S.cur,S.y,S.m];S.cur=cid;S.y=y;S.m=m;let html;try{html=exportHTML()}finally{[S.cur,S.y,S.m]=keep}
   const cls=S.classes[cid],name=`${cls.name} ${MONTHS[m]} ${y} lesson plans.html`.replace(/[^\p{L}\p{N} ._-]/gu,'').replace(/\s+/g,' ');
   return dlP.then(dl=>dl.save({filename:name,data:html}))}
+/* ---------- search ---------- */
+const SFIELDS=[['title','Title']].concat(FIELDS.map(([f,l])=>[f,l]),[['reflection','Reflection']]);
+const reEsc=t=>t.replace(/[.*+?^${}()|[\]\\]/g,'\\$&');
+function hlText(txt,terms){let h=esc(txt);for(const t of terms){const e=esc(t);if(e)h=h.replace(new RegExp('('+reEsc(e)+')','gi'),'<mark>$1</mark>')}return h}
+function snip(txt,term){const one=(txt||'').replace(/\s+/g,' ').trim(),i=one.toLowerCase().indexOf(term);if(i<0)return one.slice(0,140);
+  const a=Math.max(0,i-60),b=Math.min(one.length,i+term.length+80);return (a?'…':'')+one.slice(a,b)+(b<one.length?'…':'')}
+let searchT=null;
+function openSearch(){const d=$('#searchDlg');const sel=$('#sCls'),cur=sel.value;
+  sel.innerHTML='<option value="">All classes</option>'+classList().map(c=>`<option value="${esc(c.id)}">${esc(c.name)}</option>`).join('');sel.value=classList().some(c=>c.id===cur)?cur:'';
+  if(!d.open)d.showModal();runSearch();const q=$('#sQ');q.focus();q.select()}
+function runSearch(){const q=$('#sQ').value.trim().toLowerCase(),terms=[...new Set(q.split(/\s+/).filter(Boolean))],cf=$('#sCls').value,out=$('#sRes'),info=$('#sInfo');
+  if(!terms.length){out.innerHTML='';info.textContent='Type a word or phrase. Every word must appear somewhere in the plan.';return}
+  const res=[];for(const p of Object.values(S.plans)){if(!hasContent(p)||!S.classes[p.cls]||(cf&&p.cls!==cf))continue;
+    const hay=SFIELDS.map(([f])=>p[f]||'').join('\n').toLowerCase();if(!terms.every(t=>hay.includes(t)))continue;
+    const fl=SFIELDS.find(([f])=>f!=='title'&&(p[f]||'').toLowerCase().includes(terms[0]))||SFIELDS.find(([f])=>(p[f]||'').toLowerCase().includes(terms[0]));res.push({p,fl})}
+  res.sort((a,b)=>b.p.date.localeCompare(a.p.date)||(S.classes[a.p.cls].name).localeCompare(S.classes[b.p.cls].name));
+  info.textContent=res.length?`${res.length} ${res.length===1?'plan':'plans'} found${res.length>100?', showing the newest 100':''}`:'No plans match. Try fewer or shorter words.';
+  out.innerHTML=res.slice(0,100).map(({p,fl})=>{const c=S.classes[p.cls],title=p.title||firstLine(p.objectives)||'Lesson plan',d=parseKey(p.date);
+    return `<li><button type="button" data-sopen="${esc(p.cls+'|'+p.date)}" style="--c:${esc(c.color||'#2a56b8')}"><span class="sd">${esc(d.toLocaleDateString(undefined,{weekday:'short',month:'short',day:'numeric',year:'numeric'}))}</span><span class="sc">${esc(c.name)}</span>
+      <b>${hlText(title,terms)}</b>${fl&&fl[0]!=='title'?`<span class="sn"><em>${esc(fl[1])}:</em> ${hlText(snip(p[fl[0]],terms[0]),terms)}</span>`:''}</button></li>`}).join('')}
+$('#searchBtn').onclick=openSearch;
+$('#sQ').addEventListener('input',()=>{clearTimeout(searchT);searchT=setTimeout(runSearch,120)});
+$('#sCls').onchange=runSearch;
+$('#sForm').addEventListener('submit',e=>{if(e.submitter?.value!=='close')e.preventDefault()});
+$('#sRes').addEventListener('click',e=>{const b=e.target.closest('[data-sopen]');if(!b)return;const [c,k]=b.dataset.sopen.split('|');
+  guard(()=>{$('#searchDlg').close();if(S.open)shut();S.cur=c;ls.set('cur',c);const d=parseKey(k);S.y=d.getFullYear();S.m=d.getMonth();render();(view?openView:openDay)(k)})});
+document.addEventListener('keydown',e=>{if(document.querySelector('dialog[open]')||$('#rdr')&&!$('#rdr').hidden)return;const typing=e.target.closest?.('input,textarea,select,[contenteditable=true]');
+  if((e.key==='/'&&!typing&&!e.metaKey&&!e.ctrlKey)||((e.metaKey||e.ctrlKey)&&e.key.toLowerCase()==='k')){e.preventDefault();openSearch()}});
 /* ---------- backup ---------- */
 let pendingRestore=null;
 $('#backupBtn').onclick=()=>{$('#bConfirm').hidden=true;const lb=ls.get('lastBackup','');$('#bMsg').textContent=lb?'Last backup downloaded '+lb+'.':'No backup downloaded yet.';$('#backupDlg').showModal()};
