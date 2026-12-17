@@ -187,6 +187,37 @@ dialog p{margin:0;color:var(--mute);font-size:14px}
 @media(max-width:600px){.hright{align-items:flex-start}}
 body{margin:0}
 :root{padding:env(safe-area-inset-top,0px) 0 0}
+
+/* observation-ready plan */
+#obs{position:fixed;inset:0;z-index:80;background:var(--soft);overflow:auto;padding:0 0 40px}
+#obs .ot{position:sticky;top:0;z-index:2;display:flex;flex-wrap:wrap;gap:8px;align-items:center;background:var(--blue);color:#fff;padding:10px max(4vw,16px);padding-top:calc(10px + env(safe-area-inset-top,0px))}
+#obs .ot h2{flex:1 1 220px;font-size:19px;color:#fff}
+#obs .ot .btn{min-height:40px}
+#obs .ot .btn.ghost{background:transparent;color:#fff;border-color:rgba(255,255,255,.55)}
+#obs .tip{max-width:860px;margin:14px auto 0;padding:0 16px;color:var(--mute);font-size:14px}
+#obs .doc{max-width:860px;margin:12px auto 0;background:#fff;color:#18202e;border-radius:12px;box-shadow:0 2px 14px rgba(0,0,0,.12);padding:clamp(20px,4vw,48px);font:15px/1.5 Inter,system-ui,sans-serif;color-scheme:light}
+#obs .doc:focus{outline:none}
+#obs .doc h1{font:700 26px/1.15 Outfit,Inter,sans-serif;margin:0 0 4px;color:#18202e}
+#obs .doc .meta{color:#4a5568;margin:0 0 14px;font-size:14px}
+#obs .doc h2{font:700 17px/1.2 Outfit,Inter,sans-serif;margin:20px 0 6px;padding-bottom:4px;border-bottom:2px solid #1d3f8f;color:#1d3f8f;display:flex;justify-content:space-between;gap:10px;align-items:baseline}
+#obs .doc h2 small{font:600 11.5px Inter,sans-serif;color:#5b6577;letter-spacing:.01em}
+#obs .doc h3{font:600 14.5px Inter,sans-serif;margin:10px 0 3px}
+#obs .doc p{margin:0 0 6px}#obs .doc ul{margin:0 0 6px;padding-left:20px}#obs .doc li{margin:2px 0}
+#obs .doc .tw{overflow-x:auto}
+#obs .doc table{width:100%;border-collapse:collapse;font-size:13.5px;margin:4px 0 6px}
+#obs .doc th,#obs .doc td{border:1px solid #cfd6e2;padding:6px 8px;vertical-align:top;text-align:left}
+#obs .doc th{background:#eef2fa;font-weight:600}
+#obs .doc .box{background:#f3f6fc;border-left:4px solid #1d3f8f;padding:8px 12px;border-radius:0 8px 8px 0;margin:6px 0}
+#obs .doc .fill{background:#fff6d6}
+#obs .wait{max-width:860px;margin:60px auto;text-align:center;padding:0 16px}
+@media print{
+ body.obsmode>*:not(#obs){display:none!important}
+ body.obsmode #obs{position:static;overflow:visible;background:#fff;padding:0}
+ body.obsmode #obs .ot,body.obsmode #obs .tip{display:none}
+ body.obsmode #obs .doc{box-shadow:none;border-radius:0;padding:0;max-width:none;margin:0}
+ body.obsmode #obs .doc h2{break-after:avoid}body.obsmode #obs .doc tr,body.obsmode #obs .doc .box{break-inside:avoid}
+ body.obsmode #obs .doc .fill{background:none}body.obsmode #obs .doc .np{display:none}
+ @page{margin:0.6in}}
 </style>
 </head>
 <body>
@@ -544,6 +575,7 @@ function openDay(k){
       <label class="f">Reflection notes <em>What worked, what to change, what carries over to tomorrow</em><textarea id="f_reflection" rows="3"></textarea></label>
     </fieldset>
     <div class="row" style="border-top:1px solid var(--line);padding-top:14px">
+      <button class="btn sun" id="obsBtn">★ Observation-ready plan</button>
       <button class="btn" id="shiftBtn">Shift plans forward…</button>
       <input type="date" id="copyTo" aria-label="Copy to date" style="width:auto"><button class="btn" id="copyBtn">Save and copy to date</button>
       ${S.plans[id]?'<button class="btn ghost danger" id="clearBtn">Delete saved plan</button>':''}
@@ -624,6 +656,7 @@ function wireDrawer(){
   $('#suggest').onclick=suggestStandards;
   $('#diffBtn').onclick=aiDiff;
   document.querySelectorAll('[name=st]').forEach(i=>i.onchange=touch);
+  $('#obsBtn').onclick=openObs;
   $('#shiftBtn').onclick=()=>guard(()=>{if(S.open)askShift()});
 }
 /* ---------- shift plans forward (snow days) ---------- */
@@ -905,6 +938,128 @@ async function suggestStandards(){
   b.disabled=false;b.textContent='Suggest from objectives';
 }
 
+/* ---------- observation-ready plan (Danielson Framework for Teaching) ---------- */
+const DAN={
+ '1a':'1a Demonstrating Knowledge of Content and Pedagogy','1b':'1b Demonstrating Knowledge of Students','1c':'1c Setting Instructional Outcomes',
+ '1d':'1d Demonstrating Knowledge of Resources','1e':'1e Designing Coherent Instruction','1f':'1f Designing Student Assessments',
+ '2a':'2a Creating an Environment of Respect and Rapport','2b':'2b Establishing a Culture for Learning','2c':'2c Managing Classroom Procedures','2d':'2d Managing Student Behavior',
+ '3a':'3a Communicating with Students','3b':'3b Using Questioning and Discussion Techniques','3c':'3c Engaging Students in Learning','3d':'3d Using Assessment in Instruction','3e':'3e Demonstrating Flexibility and Responsiveness',
+ '4a':'4a Reflecting on Teaching'};
+function curPlan(){if(!S.open)return null;const v=!view?snap():{...S.open.p};return v}
+function hashStr(t){let h=5381;for(let i=0;i<t.length;i++)h=(h*33^t.charCodeAt(i))>>>0;return h.toString(36)}
+function obsShell(){let o=$('#obs');if(!o){o=document.createElement('div');o.id='obs';o.hidden=true;o.setAttribute('role','dialog');o.setAttribute('aria-modal','true');o.setAttribute('aria-label','Observation-ready lesson plan');document.body.append(o)}return o}
+function closeObs(){const o=$('#obs');if(o)o.hidden=true;document.body.classList.remove('obsmode');$('#obsBtn')?.focus()}
+async function openObs(){
+  const p=curPlan();if(!p)return;const cls=S.classes[S.cur],k=S.open.date,id=S.open.id;
+  if(!(p.title||'').trim()&&!(p.objectives||'').trim()&&!(p.activities||'').trim()){toast('Add a title, objectives or activities first.');return}
+  const src=hashStr(JSON.stringify([p.title,...FIELDS.map(([f])=>p[f]||''),cls.name,cls.subject||'']));
+  const cache=ls.get('obs_'+id,null),o=obsShell();
+  document.body.classList.add('obsmode');o.hidden=false;
+  if(cache&&cache.src===src&&cache.html){showObs(cache.html,id,src,cache.ai);return}
+  buildObs(p,cls,k,id,src);
+}
+async function buildObs(p,cls,k,id,src){
+  const o=obsShell();
+  o.innerHTML=`<div class="ot"><h2>Observation-ready plan</h2><button class="btn ghost" id="obsX">Close</button></div><div class="wait"><p><span class="spin"></span></p><h3>Building a detailed, Danielson-aligned plan…</h3><p class="tip" style="padding:0">This usually takes 20–40 seconds.</p></div>`;
+  $('#obsX').onclick=closeObs;
+  const sample=await within(sampleP,6000);let data=null;
+  if(sample){try{data=await sample.json(obsPrompt(p,cls,k))}catch(e){console.warn('obs AI failed',e)}}
+  const html=obsHTML(data,p,cls,k);ls.set('obs_'+id,{src,html,ai:!!data});showObs(html,id,src,!!data);
+}
+function obsPrompt(p,cls,k){
+  const d=parseKey(k).toLocaleDateString(undefined,{weekday:'long',month:'long',day:'numeric',year:'numeric'});
+  return `You are an expert instructional coach in a New Jersey public school district that evaluates teachers with the Charlotte Danielson Framework for Teaching (2013). A teacher wants their daily lesson plan reworked into a detailed, observation-ready plan that clearly shows "Distinguished"-level planning evidence for an administrator.
+
+Rework and expand the teacher's plan below. Rules:
+- Stay faithful to the teacher's lesson: same topic, objectives, activities and order. Expand and sharpen; do not replace the lesson with a different one.
+- Write specific, concrete content for THIS lesson (actual questions, actual examples, actual misconceptions), not generic advice.
+- Objectives must be measurable and student-centered ("Students will be able to …"), with matching student-friendly success criteria ("I can …").
+- Use NJSLS standard codes the teacher gave; if none, suggest the most likely NJSLS codes and mark them "(suggested)".
+- Build a timed sequence whose minutes add up to the class period (use the teacher's timings; if none, assume a ${/\b(\d{2,3})\s*min/i.test(p.activities||'')?'period matching their timings':'45-minute period'}). Each step says what the teacher does, what students do, the grouping, and a check for understanding.
+- Show student ownership and engagement (choice, student-led discussion, students explaining reasoning, peer or self-assessment), higher-order questions labeled with Depth of Knowledge levels, and how formative data will be used to adjust instruction.
+- Never invent student names, scores or personal details. Refer to groups generically (e.g. "students with IEP/504 plans", "multilingual learners").
+- Keep each item to one or two sentences. Plain text only, no markdown.
+
+Return ONLY a JSON object with exactly these keys:
+{"title":"","duration":"e.g. 45 minutes","essentialQuestion":"","objectives":[""],"successCriteria":[""],"standards":[{"code":"","text":""}],
+"priorKnowledge":"","misconceptions":[{"misconception":"","response":""}],"vocabulary":[""],"materials":[""],"technology":"",
+"sequence":[{"minutes":5,"phase":"","teacher":"","students":"","grouping":"","check":""}],
+"questions":[{"dok":"DOK 2","question":""}],"discussion":"",
+"formative":[""],"summative":"","criteria":"","selfAssessment":"","nextSteps":"",
+"differentiation":{"support":[""],"multilingual":[""],"enrichment":[""],"accommodations":[""]},
+"environment":{"rapport":"","cultureForLearning":"","procedures":"","behavior":""},
+"flexibility":[{"if":"","then":""}],"closure":"","homework":"","reflection":[""],
+"alignment":[{"component":"1c","evidence":""}]}
+In "alignment", include one entry for each of these Danielson components: 1a, 1b, 1c, 1d, 1e, 1f, 2a, 2b, 2c, 2d, 3a, 3b, 3c, 3d, 3e, 4a, each with a short note on where this plan shows it.
+
+TEACHER: ${S.name||'(not given)'}
+CLASS: ${cls.name}${cls.subject?' ('+cls.subject+')':''}
+DATE: ${d}
+LESSON TITLE: ${p.title||''}
+OBJECTIVES:
+${p.objectives||''}
+STANDARDS:
+${p.standards||''}
+MATERIALS:
+${p.materials||''}
+ACTIVITIES:
+${(p.activities||'').slice(0,6000)}
+ASSESSMENT:
+${p.assessment||''}
+DIFFERENTIATION:
+${p.differentiation||''}`;
+}
+function obsHTML(D,p,cls,k){
+  const E=x=>esc(String(x??'').trim()),arr=a=>(Array.isArray(a)?a:a?[a]:[]).map(x=>typeof x==='string'?x.trim():x).filter(x=>x&&(typeof x!=='string'||x.length)),
+    ul=a=>{a=arr(a);return a.length?'<ul>'+a.map(x=>'<li>'+E(x)+'</li>').join('')+'</ul>':''},
+    sec=(t,codes,body)=>body&&body.replace(/<[^>]+>/g,'').trim()?`<h2>${t}<small>${codes}</small></h2>${body}`:'',
+    para=(lbl,v)=>v&&String(v).trim()?`<p><b>${lbl}:</b> ${E(v)}</p>`:'',
+    lines=t=>String(t||'').split('\n').map(x=>x.replace(/^[-•*●▪◦]\s*|^\d+[.)]\s+/,'').trim()).filter(Boolean);
+  const d=parseKey(k).toLocaleDateString(undefined,{weekday:'long',month:'long',day:'numeric',year:'numeric'});
+  const head=`<h1>${E((D&&D.title)||p.title||'Lesson plan')}</h1><p class="meta">${[S.name,cls.name+(cls.subject?' · '+cls.subject:''),d,D&&D.duration].filter(Boolean).map(E).join(' &nbsp;·&nbsp; ')}</p>`;
+  if(!D){ // AI unavailable: lay the teacher's plan out in the same structure, with prompts to fill in
+    const f=n=>lines(p[n]);const blank=t=>`<p class="fill">${E(t)}</p>`;
+    return head+`<div class="box np">AI wasn't available, so this is your plan laid out for an observation. Click any highlighted line to add detail, then print.</div>`+
+      `<h2>Learning targets<small>1c · 3a</small></h2>${f('objectives').length?ul(f('objectives')):blank('Students will be able to …')}<h3>Success criteria</h3>${blank('I can …')}<h3>Standards</h3>${ul(f('standards'))||blank('NJSLS code — description')}`+
+      `<h2>Knowledge of students and content<small>1a · 1b</small></h2>${blank('Prior knowledge students bring: …')}${blank('Likely misconception and how I will address it: …')}`+
+      `<h2>Materials and resources<small>1d</small></h2>${ul(f('materials'))||blank('…')}`+
+      `<h2>Lesson sequence<small>1e · 3c</small></h2>${ul(f('activities'))||blank('…')}`+
+      `<h2>Questioning and discussion<small>3b</small></h2>${blank('DOK 2: …')}${blank('DOK 3: …')}`+
+      `<h2>Assessment<small>1f · 3d</small></h2>${ul(f('assessment'))||blank('…')}${blank('How I will use the results: …')}`+
+      `<h2>Differentiation<small>1b · 1e</small></h2>${ul(f('differentiation'))||blank('…')}`+
+      `<h2>Classroom environment<small>2a–2d</small></h2>${blank('Routines, transitions and expectations: …')}`+
+      `<h2>Reflection<small>4a</small></h2>${blank('What evidence will show the objective was met?')}`;
+  }
+  const seq=arr(D.sequence);const total=seq.reduce((n,x)=>n+(+x.minutes||0),0);
+  const df=D.differentiation||{},en=D.environment||{};
+  return head+
+   (D.essentialQuestion?`<div class="box"><b>Essential question:</b> ${E(D.essentialQuestion)}</div>`:'')+
+   sec('Learning targets','1c · 3a',(arr(D.objectives).length?'<h3>Objectives</h3>'+ul(D.objectives):'')+(arr(D.successCriteria).length?'<h3>Success criteria</h3>'+ul(D.successCriteria):''))+
+   sec('Standards','1a · 1c',arr(D.standards).length?'<ul>'+arr(D.standards).map(x=>`<li><b>${E(x.code)}</b>${x.text?' — '+E(x.text):''}</li>`).join('')+'</ul>':ul(lines(p.standards)))+
+   sec('Knowledge of students and content','1a · 1b',para('Prior knowledge',D.priorKnowledge)+(arr(D.misconceptions).length?'<h3>Anticipated misconceptions</h3><ul>'+arr(D.misconceptions).map(x=>`<li>${E(x.misconception)}${x.response?' <i>→ '+E(x.response)+'</i>':''}</li>`).join('')+'</ul>':'')+(arr(D.vocabulary).length?'<p><b>Academic vocabulary:</b> '+arr(D.vocabulary).map(E).join(', ')+'</p>':''))+
+   sec('Materials and resources','1d',ul(D.materials)+para('Technology',D.technology))+
+   sec('Lesson sequence','1e · 3a · 3c',seq.length?`<div class="tw"><table><thead><tr><th style="width:9%">Time</th><th style="width:15%">Phase</th><th>Teacher</th><th>Students</th><th style="width:18%">Check for understanding</th></tr></thead><tbody>${seq.map(x=>`<tr><td>${E(x.minutes)} min</td><td><b>${E(x.phase)}</b>${x.grouping?'<br><small>'+E(x.grouping)+'</small>':''}</td><td>${E(x.teacher)}</td><td>${E(x.students)}</td><td>${E(x.check)}</td></tr>`).join('')}</tbody></table></div>${total?`<p><small>Total: ${total} minutes</small></p>`:''}`:'')+
+   sec('Questioning and discussion','3b',(arr(D.questions).length?'<ul>'+arr(D.questions).map(x=>`<li><b>${E(x.dok)}</b> ${E(x.question)}</li>`).join('')+'</ul>':'')+para('Discussion structure',D.discussion))+
+   sec('Assessment','1f · 3d',(arr(D.formative).length?'<h3>Formative checks</h3>'+ul(D.formative):'')+para('Summative / exit evidence',D.summative)+para('Criteria for success',D.criteria)+para('Student self-assessment',D.selfAssessment)+para('Using the results',D.nextSteps))+
+   sec('Differentiation','1b · 1e · 3c',(arr(df.support).length?'<h3>Students who need support (including IEP/504)</h3>'+ul(df.support):'')+(arr(df.multilingual).length?'<h3>Multilingual learners</h3>'+ul(df.multilingual):'')+(arr(df.enrichment).length?'<h3>Enrichment</h3>'+ul(df.enrichment):'')+(arr(df.accommodations).length?'<h3>Accommodations</h3>'+ul(df.accommodations):''))+
+   sec('Classroom environment','2a · 2b · 2c · 2d',para('Respect and rapport',en.rapport)+para('Culture for learning',en.cultureForLearning)+para('Procedures and transitions',en.procedures)+para('Behavior expectations',en.behavior))+
+   sec('Flexibility and responsiveness','3e',arr(D.flexibility).length?'<ul>'+arr(D.flexibility).map(x=>`<li><b>If</b> ${E(x.if)} <b>then</b> ${E(x.then)}</li>`).join('')+'</ul>':'')+
+   sec('Closure and homework','1e · 3d',para('Closure',D.closure)+para('Homework',D.homework))+
+   sec('Reflection','4a',ul(D.reflection))+
+   sec('Danielson Framework alignment','',arr(D.alignment).length?`<div class="tw"><table><thead><tr><th style="width:38%">Component</th><th>Evidence in this plan</th></tr></thead><tbody>${arr(D.alignment).map(x=>{const c=String(x.component||'').trim().slice(0,2).toLowerCase();return `<tr><td>${E(DAN[c]||x.component)}</td><td>${E(x.evidence)}</td></tr>`}).join('')}</tbody></table></div>`:'');
+}
+function showObs(html,id,src,ai){
+  const o=obsShell();
+  o.innerHTML=`<div class="ot"><h2>Observation-ready plan</h2><button class="btn sun" id="obsPrint">Print / Save as PDF</button>${ai!==undefined?'<button class="btn ghost" id="obsRe">Rebuild</button>':''}<button class="btn ghost" id="obsX">Close</button></div>
+   <p class="tip">${ai?'Built with AI from your plan and aligned to the Danielson Framework for Teaching. Read it through and click any text to edit it before printing.':'Click any text to edit it before printing.'} Your edits are kept on this device.</p>
+   <article class="doc" id="obsDoc" contenteditable="true" spellcheck="true">${html}</article>`;
+  let t;$('#obsDoc').addEventListener('input',()=>{clearTimeout(t);t=setTimeout(()=>ls.set('obs_'+id,{src,html:$('#obsDoc').innerHTML,ai,edited:true}),400)});
+  $('#obsX').onclick=closeObs;$('#obsPrint').onclick=()=>{const was=document.title;document.title=($('#obsDoc h1')?.textContent||'Lesson plan').slice(0,80);window.print();setTimeout(()=>document.title=was,500)};
+  const re=$('#obsRe');if(re)re.onclick=()=>{const c=ls.get('obs_'+id,null);if(c?.edited&&re.dataset.sure!=='1'){re.dataset.sure='1';re.textContent='Replace your edits?';setTimeout(()=>{re.dataset.sure='';re.textContent='Rebuild'},5000);return}
+    const p=curPlan();if(!p)return;buildObs(p,S.classes[S.cur],S.open.date,id,src)};
+  o.onkeydown=e=>{if(e.key==='Escape'&&document.activeElement?.id!=='obsDoc')closeObs()};
+  $('#obsPrint').focus();
+}
 /* ---------- view mode + export ---------- */
 function fmtText(t){
   const lines=String(t||'').split('\n').map(l=>l.trim()).filter(Boolean);let h='',list=null;
@@ -927,9 +1082,9 @@ function openView(k){
   const dr=$('#drawer');dr.style.setProperty('--c',cls.color);
   dr.innerHTML=`<div class="dh"><div class="t" id="dhT"></div><button class="ib" id="dPrev" aria-label="Previous school day">‹</button><button class="ib" id="dNext" aria-label="Next school day">›</button><button class="ib" id="dClose" aria-label="Close">✕</button></div>
    <div class="db"><div id="dNotes"></div><div class="pv">${planView(p,FIELDS)}</div>
-   <div class="row" style="border-top:1px solid var(--line);padding-top:14px"><button class="btn" id="toEdit">Edit this plan</button></div></div>`;
+   <div class="row" style="border-top:1px solid var(--line);padding-top:14px"><button class="btn" id="toEdit">Edit this plan</button><button class="btn sun" id="obsBtn">★ Observation-ready plan</button></div></div>`;
   refreshDrawerHead();$('#scrim').hidden=false;dr.hidden=false;
-  $('#dClose').onclick=close;$('#dPrev').onclick=()=>stepDay(-1);$('#dNext').onclick=()=>stepDay(1);$('#toEdit').onclick=()=>setView(false);$('#dClose').focus();
+  $('#dClose').onclick=close;$('#dPrev').onclick=()=>stepDay(-1);$('#dNext').onclick=()=>stepDay(1);$('#toEdit').onclick=()=>setView(false);$('#obsBtn').onclick=openObs;$('#dClose').focus();
 }
 $('#modeEdit').onclick=()=>setView(false);$('#modeView').onclick=()=>setView(true);
 function exportHTML(){
