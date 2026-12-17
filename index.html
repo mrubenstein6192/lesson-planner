@@ -505,7 +505,7 @@ let saveT=null,undo=null;
 function planFor(k){const id=`${S.cur}_${k}`;return{id,p:S.plans[id]?{...S.plans[id]}:{cls:S.cur,date:k,title:''}}}
 function openDay(k){
   const cls=S.classes[S.cur];if(!cls)return;
-  const {id,p}=planFor(k);S.open={id,date:k,p,dirty:false};undo=null;
+  const {id,p}=planFor(k);S.open={id,date:k,p,dirty:false};undo=null;diffRound=0;
   const dr=$('#drawer');dr.style.setProperty('--c',cls.color);
   dr.innerHTML=`<div class="dh"><div class="t" id="dhT"></div>
     <button class="ib" id="dPrev" aria-label="Previous school day">‹</button><button class="ib" id="dNext" aria-label="Next school day">›</button></div>
@@ -517,7 +517,7 @@ function openDay(k){
       <div><b>Fill this plan from a PDF</b><small>Drop a lesson file here or choose one. Each section is pulled out and filled in for you to review.</small><div class="msg" id="pdfMsg"></div></div>
       <label class="btn sun">Choose PDF<input type="file" id="pdfIn" accept="application/pdf,.pdf" hidden></label>
     </div>
-    ${FIELDS.map(([f,l,h])=>`<label class="f"><span>${l}${f==='standards'?'<button type="button" class="btn ghost" id="suggest" hidden style="min-height:36px;padding:4px 10px;font-size:13px">Suggest from objectives</button>':''}</span>${h?`<em>${h}</em>`:''}<textarea id="f_${f}" rows="${f==='activities'?6:3}"></textarea>${f==='standards'?'<div class="chips" id="stdChips"></div>':''}</label>`).join('')}
+    ${FIELDS.map(([f,l,h])=>`<label class="f"><span>${l}${f==='standards'?'<button type="button" class="btn ghost" id="suggest" hidden style="min-height:36px;padding:4px 10px;font-size:13px">Suggest from objectives</button>':''}${f==='differentiation'?'<button type="button" class="btn ghost" id="diffBtn" style="min-height:36px;padding:4px 12px;font-size:13px;border-color:var(--blue2);color:var(--blue2)">✦ Suggest ideas</button>':''}</span>${h?`<em>${h}</em>`:''}<textarea id="f_${f}" rows="${f==='activities'?6:3}"></textarea>${f==='standards'?'<div class="chips" id="stdChips"></div>':''}</label>`).join('')}
     <div class="row" style="border-top:1px solid var(--line);padding-top:14px">
       <input type="date" id="copyTo" aria-label="Copy to date" style="width:auto"><button class="btn" id="copyBtn">Save and copy to date</button>
       ${S.plans[id]?'<button class="btn ghost danger" id="clearBtn">Delete saved plan</button>':''}
@@ -592,6 +592,7 @@ function wireDrawer(){
     $('#keepBtn').onclick=()=>footBar();$('#keepBtn').focus();
     $('#yesDel').onclick=()=>{const id=S.open.id;draft.del(id);delete S.plans[id];write('plans',id,null);S.open.dirty=false;render();shut();toast('Plan deleted')}};
   $('#suggest').onclick=suggestStandards;
+  $('#diffBtn').onclick=()=>suggestDiff(false);
 }
 function snap(){const o={title:$('#f_title').value};for(const [f] of FIELDS)o[f]=$('#f_'+f).value;return o}
 function restore(o,quiet){$('#f_title').value=o.title||'';for(const [f] of FIELDS)$('#f_'+f).value=o[f]||'';if(quiet){S.open.dirty=true;return}renderChips();touch()}
@@ -605,6 +606,75 @@ $('#drawer').addEventListener('input',e=>{if(S.open&&e.target.matches('textarea,
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&S.open&&!document.querySelector('dialog[open]'))close()});
 addEventListener('pagehide',()=>{if(S.open?.dirty&&!view)draft.set(S.open.id,snap())});
 
+/* ---------- differentiation suggestions (built in, no AI) ---------- */
+const STOP=new Set('about above after again against because before being below between could doing during each from further having here into itself just more most other ought ourselves over same should some such than that their theirs them then there these they this those through under until very were what when where which while will with would your yours students student able lesson today using understand identify explain describe determine apply create class teacher learn learning objective objectives standard standards activity activities assessment materials minutes model practice independent guided warm review given small group whole partner work write read complete'.split(' '));
+function lessonInfo(){
+  const g=id=>($('#f_'+id)?.value||'').trim(),cls=S.classes[S.cur]||{};
+  const title=$('#f_title').value.trim(),obj=g('objectives'),std=g('standards'),act=g('activities'),mat=g('materials'),asm=g('assessment');
+  const low=[title,obj,std,act,mat,asm].join(' \n ').toLowerCase(),clsTxt=((cls.subject||'')+' '+(cls.name||'')).toLowerCase();
+  const has=re=>re.test(low);
+  const RX={math:/\b(math|algebra|geometry|fractions?|ratios?|equations?|integers?|decimals?|multipl\w*|divi\w*|slope|functions?|percents?|graphing)\b|\b(\d\.)?(nbt|nf|oa|rp|ee|ns|sp|md)\.|\b[a-z]-(ced|rei|ssd|apr|if|bf)\b/g,
+    science:/\b(science|experiments?|labs?|hypothes\w*|ecosystems?|cells?|energy|forces?|matter|chemical|organisms?|weather|plants?|photosynthesis|chloroplasts?)\b|\b(ms|hs|[k1-5])-(ls|ps|ess|ets)\d/g,
+    ela:/\b(reading|novel|poems?|poetry|authors?|characters?|themes?|essays?|narrative|argument\w*|literature|ela|english)\b|\b(rl|ri|w|sl|l)\.\d/g,
+    ss:/\b(history|social studies|civics|government|geography|constitution|wars?|revolution|economy|cultures?|maps?)\b|\b6\.[123]\./g};
+  let subj='general',best=0;
+  for(const k in RX){const n=(low.match(RX[k])||[]).length*2+((clsTxt.match(RX[k])||[]).length?1:0);if(n>best){best=n;subj=k}}
+  const feat={reading:has(/\b(read|text|passage|article|chapter|story|source)/),writing:has(/\b(writ|essay|paragraph|journal|response|summary|claim)/),
+    discussion:has(/\b(discuss|partner|turn and talk|think-pair|pair|group|socratic|debate)/),lab:has(/\b(lab|experiment|investigat|hands-on|stations?)\b/),
+    problems:has(/\b(problem|solve|equation|calculate|practice set|worksheet)/),notes:has(/\b(notes|lecture|direct instruction|mini-lesson|slides|video)/),
+    vocab:has(/\b(vocab|terms?|definition)/)};
+  const asmNoun=(asm.match(/exit ticket|quiz|test|worksheet|project|lab report|essay|presentation|check for understanding|journal/i)||['assessment'])[0].toLowerCase();
+  // topic: title, else first objective stripped of stems
+  let topic=title||(obj.split('\n').map(l=>l.replace(/^[-•*\d.)\s]+/,'').replace(/^(students will( be able to)?|swbat|i can|sw(b)?at)\s*/i,'').trim()).find(Boolean)||'');
+  topic=topic.replace(/[.:;]+$/,'');if(topic.length>70)topic=topic.slice(0,67).replace(/\s\S*$/,'')+'…';if(!topic)topic="today's lesson";
+  // key terms: frequent meaningful words from title/objectives/activities
+  const counts={};for(const w of [title,title,obj,obj,act,std].join(' ').toLowerCase().match(/[a-z][a-z-]{4,}/g)||[]){if(!STOP.has(w))counts[w]=(counts[w]||0)+1}
+  const terms=Object.entries(counts).sort((a,b)=>b[1]-a[1]).slice(0,4).map(x=>x[0]);
+  return {subj,feat,asm,asmNoun,topic,terms,empty:!(title||obj||act)};
+}
+let diffRound=0;
+function pick(arr,k){return arr.length?arr[(k%arr.length+arr.length)%arr.length]:null}
+function buildDiff(round){
+  const L=lessonInfo(),{subj,feat,topic,terms}=L,t=`“${topic}”`,tl=terms.length?` (for example: ${terms.slice(0,3).join(', ')})`:'';
+  const support=[
+    `Give a partially completed graphic organizer or guided notes for ${t} so students can focus on the key ideas instead of copying.`,
+    `Chunk the work into smaller steps with a quick check-in after each one, and post a visual checklist of the steps.`,
+    `Pull a small group during independent work to reteach ${t} with one worked example before they try on their own.`];
+  if(subj==='math')support.unshift(`Allow manipulatives, number lines or a visual model (such as a tape diagram or table) while working on ${t}.`,`Provide a reference card with the steps and one worked example, and assign fewer practice problems at the same level of rigor.`);
+  if(subj==='ela'||feat.reading)support.unshift(`Offer an audio or read-aloud version of the text and a version with key sentences highlighted; give 2–3 specific annotation look-fors.`);
+  if(subj==='science'||feat.lab)support.unshift(`Give a picture-supported lab procedure checklist and assign clear group roles (reader, materials manager, recorder, reporter).`);
+  if(subj==='ss')support.unshift(`Provide a timeline or map with key events and places already labeled, plus a word bank for the lesson.`);
+  if(feat.writing)support.push(`Provide a paragraph frame or outline (claim, evidence, explanation) for the written response.`);
+  if(feat.notes)support.push(`Share a copy of the slides or notes ahead of time so students can listen and add to them rather than copy.`);
+  const ell=[
+    `Pre-teach key vocabulary${tl} with visuals and student-friendly definitions, and keep them posted on a word wall.`,
+    `Post sentence frames for speaking and writing, e.g. “I think ___ because ___” and “The evidence shows ___.”`,
+    `Allow a bilingual glossary or translation tool, and let students talk through ideas with a partner in their home language first.`];
+  if(feat.discussion)ell.unshift(`Give discussion roles and sentence stems before partner or group talk, and let students rehearse a response before sharing with the class.`);
+  const enrich={
+    math:[`Offer a multi-step, real-world extension problem using ${t}, and ask students to justify two different solution methods.`,`Have students write their own problem about ${t}, solve it, and trade with a partner to check.`],
+    ela:[`Have advanced students compare this text with a second text on the same theme, or rewrite a key part from another perspective.`,`Ask students to craft a discussion question about ${t} that has no single right answer and lead a small group with it.`],
+    science:[`Have students design a variation of the investigation that changes one variable, and predict and justify the outcome.`,`Ask students to connect ${t} to a current real-world problem and propose a solution.`],
+    ss:[`Have students analyze a primary source with a different point of view and write a short argument using evidence.`,`Ask students to compare ${t} to a present-day event and explain the connection.`],
+    general:[`Offer a choice-board extension: students create a mini-lesson, visual or real-world example that teaches ${t} to someone else.`,`Have students write their own challenge question about ${t} and trade with a partner.`]}[subj];
+  const acc=[
+    `For students with IEP/504 plans: extended time and a shortened version of the ${L.asmNoun} that still checks the main objective; allow oral responses or a scribe as needed.`,
+    `Let students show what they learned on the ${L.asmNoun} in a format of their choice — written, drawn and labeled, or explained aloud.`,
+    `Provide preferential seating, a printed copy of directions, and check for understanding one-on-one before the ${L.asmNoun}.`];
+  const out=[`- Support: ${pick(support,round)}`,`- English learners: ${pick(ell,round)}`,`- Enrichment: ${pick(enrich,round)}`];
+  if(L.asm||round%2)out.push(`- Accommodations: ${pick(acc,round)}`);
+  return {lines:out,empty:L.empty};
+}
+function suggestDiff(auto){
+  const r=buildDiff(diffRound);
+  if(r.empty&&!auto){$('#pdfMsg').textContent='Add a title, objectives or activities first so the suggestions fit the lesson.';$('#f_title').focus();return 0}
+  diffRound++;if(!auto)undo=snap();
+  const box=$('#f_differentiation'),cur=box.value.trim();
+  box.value=(cur?cur+'\n':'')+r.lines.join('\n');touch();
+  box.style.height='auto';box.style.height=Math.min(box.scrollHeight+4,520)+'px';
+  if(!auto)showUndo(`Added ${r.lines.length} differentiation ideas based on this lesson. Edit them to fit your students, or tap Suggest ideas again for different ones.`);
+  return r.lines.length;
+}
 /* ---------- PDF extraction ---------- */
 const STD_RE=/\b(?:NJSLS[-\s]?[A-Z]*\s*)?(?:[A-Z]{1,4}\.(?:K|\d{1,2})\.\d{1,2}[A-Za-z]?(?:\.[A-Za-z0-9]+)*|(?:K|\d{1,2})\.[A-Z]{1,4}(?:\.[A-Z])?\.\d{1,2}[a-z]?|\d\.\d\.(?:\d{1,2}|K)\.[A-Za-z]{1,8}\.\d{1,2}|(?:K|\d|MS|HS)-[A-Z]{2,4}\d-\d{1,2}|\d\.\d\.\d{1,2}\.[A-Za-z]+\.?\d*)\b/g;
 const sampleP=Promise.resolve(null); // Claude-powered reading is only available inside Claude; this version matches section headings and dates.
@@ -657,8 +727,9 @@ async function handlePdf(file){
   undo=snap();let n=0;
   if(r.title&&!$('#f_title').value.trim())$('#f_title').value=r.title.slice(0,140);
   for(const [f] of FIELDS){if((r[f]||'').trim()){$('#f_'+f).value=r[f].trim();n++}}
+  let added=0;if(n&&!$('#f_differentiation').value.trim())added=suggestDiff(true);
   S.open.p.pdfName=file.name;renderChips();touch();
-  showUndo(n?`Filled ${n} of 6 sections from ${file.name} ${how}. Review and edit below.`:`Couldn't find lesson sections in ${file.name}. Paste or type them below.`);
+  showUndo(n?`Filled ${n} of 6 sections from ${file.name} ${how}.${added?` The PDF had no differentiation, so ${added} suggested ideas were added — check they fit your students.`:''} Review and edit below.`:`Couldn't find lesson sections in ${file.name}. Paste or type them below.`);
 }
 async function suggestStandards(){
   const sample=await within(sampleP,6000);if(!sample)return;const b=$('#suggest'),cls=S.classes[S.cur];
