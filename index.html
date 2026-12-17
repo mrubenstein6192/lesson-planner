@@ -650,7 +650,9 @@ function doShift(scope){
 }
 function snap(){const o={title:$('#f_title').value,status:getStatusUI(),reflection:$('#f_reflection').value};for(const [f] of FIELDS)o[f]=$('#f_'+f).value;return o}
 function restore(o,quiet){$('#f_title').value=o.title||'';for(const [f] of FIELDS)$('#f_'+f).value=o[f]||'';if('status' in o)setStatusUI(o.status||'');if('reflection' in o)$('#f_reflection').value=o.reflection||'';if(quiet){S.open.dirty=true;return}renderChips();touch()}
-function showUndo(t){const m=$('#pdfMsg');m.innerHTML=`${esc(t)} <button type="button" class="btn ghost" id="undoBtn" style="min-height:32px;padding:2px 10px;font-size:13px">Undo</button>`;
+function showUndo(t,alt){const m=$('#pdfMsg'),bs='min-height:32px;padding:2px 10px;font-size:13px;margin:4px 6px 0 0';
+  m.innerHTML=`${esc(t)}<br>${alt?`<button type="button" class="btn ghost" id="altBtn" style="${bs}">${esc(alt.label)}</button>`:''}<button type="button" class="btn ghost" id="undoBtn" style="${bs}">Undo</button>`;
+  if(alt)$('#altBtn').onclick=alt.fn;
   $('#undoBtn').onclick=()=>{if(undo){restore(undo);undo=null;m.textContent='Restored.'}}}
 $('#scrim').onclick=close;
 $('#drawer').addEventListener('change',e=>{if(e.target.id!=='dayType'||!S.open)return;const k=S.open.date,v=e.target.value;
@@ -750,12 +752,70 @@ const HEADS={objectives:/^(learning )?(objective|goal|target|swbat|students will
 function heuristic(text){
   const r={title:'',objectives:'',standards:'',materials:'',activities:'',assessment:'',differentiation:''};let cur=null;
   for(const raw of text.split('\n')){const ln=raw.trim();if(!ln)continue;
+    const lt=ln.match(/^(?:lesson(?: plan)?|lesson title|title|topic)\s*[:\-–]\s*(.{3,90})$/i);if(lt&&!r.title&&!cur){r.title=lt[1];continue}
+    if(!cur&&(ln.match(/\b(teacher|grade|date|period|name|subject|unit|class|course)\s*:/gi)||[]).length>=2)continue;
     let hit=null;if(ln.length<70)for(const f in HEADS)if(HEADS[f].test(ln.replace(/^[\d.)\-•*\s]+/,''))){hit=f;break}
     if(hit&&(hit===cur||hit==='activities')&&!/^(activit|procedure|lesson (sequence|procedure|plan)|lesson steps|agenda)/i.test(ln)){cur=hit;r[cur]+=(r[cur]?'\n':'')+ln;continue}
     if(hit){cur=hit;const rest=ln.replace(/^[^:]*:\s*/,'');if(ln.includes(':')&&rest&&rest!==ln)r[cur]+=(r[cur]?'\n':'')+rest;continue}
     if(cur)r[cur]+=(r[cur]?'\n':'')+ln;else if(!r.title&&ln.length<90&&!/date|name|teacher|grade:/i.test(ln))r.title=ln;}
   const codes=[...new Set(text.match(STD_RE)||[])];if(codes.length&&!r.standards)r.standards=codes.join('\n');
   for(const k in r)r[k]=r[k].slice(0,4000);return r;
+}
+/* ---------- clean up + summarize imported text ---------- */
+const BUL=/^\s*(?:[•●○◦▪▫■□►▸➢➤✓✔\-–—*·]|o(?=\s)|\(?\d{1,2}[.)](?=\s)|\(?[a-hA-H][.)](?=\s)|[ivx]{1,4}[.)](?=\s))\s*/;
+const PHASE=/^(do now|warm.?up|bell.?ringer|anticipatory set|hook|opening|introduction|direct instruction|mini.?lesson|i do|we do|you do|model(ing)?|guided practice|independent practice|group work|partner work|stations?|centers|discussion|closure|closing|exit ticket|wrap.?up|review|homework|extension|engage|explore|explain|elaborate|evaluate)\b/i;
+const LIM={objectives:[4,22],materials:[12,8],activities:[10,26],assessment:[3,24],differentiation:[5,22]};
+function reflow(t){
+  const lines=t.replace(/(\w)-\n(\w)/g,'$1$2').split('\n').map(x=>x.replace(/\s+/g,' ').trim())
+    .filter(x=>x&&!/^(page\s*)?\d{1,3}(\s*(of|\/)\s*\d{1,3})?$/i.test(x)&&!/^[\W_]+$/.test(x)&&(x.match(/\b(teacher|grade|date|period|name|subject|unit|class|course|school|room|week)\s*:/gi)||[]).length<2);
+  const out=[];
+  for(const x of lines){const isB=BUL.test(x)&&x.replace(BUL,'').length>1,prev=out[out.length-1];
+    const cont=prev&&!isB&&(/^[a-z(,;&]/.test(x)||(!/[.!?:;)"”’']$/.test(prev.t)&&prev.t.length>45&&!PHASE.test(x)))&&!new RegExp('^'+STD_RE.source).test(x);
+    if(cont)prev.t+=' '+x;else out.push({t:isB?x.replace(BUL,''):x,b:isB})}
+  return out.filter(o=>o.t.length>1);
+}
+const capFirst=x=>x.charAt(0).toUpperCase()+x.slice(1);
+function deFill(x){let p;do{p=x;x=x.replace(/^(?:(?:the )?teachers? will (?:then |also |now |first )?|(?:next|then|first|second|third|finally|after that|afterwards|to begin|to start|lastly),?\s+|in this (?:activity|lesson|part|section),?\s*|students will be able to:?\s*|swbat:?\s*|students will (?:then |now |also )?|i can\s*:?\s*(?=[a-z]))/i,'').trim()}while(x!==p);return capFirst(x)}
+function mins(x){const m=x.match(/(\d{1,3})\s*(?:[-–]\s*\d{1,3}\s*)?(?:minutes?|mins?)\b/i);return m?m[0].replace(/\s*(minutes?|mins?)$/i,' min'):''}
+function clip(x,max){
+  const ss=x.match(/.{12,}?[.!?](?=\s+[A-Z(“"]|$)|.+$/g)||[x];let r=ss[0].trim();
+  for(let i=1;i<ss.length;i++){const nx=(r+' '+ss[i].trim());if(nx.split(' ').length>max)break;r=nx}
+  const w=r.split(' ');
+  if(w.length>max){let c=w.slice(0,max).join(' ');const i=Math.max(c.lastIndexOf(', '),c.lastIndexOf('; '),c.lastIndexOf(' – '),c.lastIndexOf(' - '));
+    if(i>c.length*.5)c=c.slice(0,i);r=c.replace(/[,;:\-–\s]+$/,'')+'…'}
+  return r;
+}
+function tidyField(f,t){
+  const items=reflow(t||'');if(!items.length)return {sum:'',full:''};
+  const full=items.map(o=>(o.b?'- ':'')+o.t).join('\n');
+  let out=[];
+  if(f==='standards'){const seen=new Set();
+    for(const {t:l} of items){const ms=[...l.matchAll(STD_RE)];if(!ms.length)continue;
+      ms.forEach((m,i)=>{const c=m[0];if(seen.has(c))return;seen.add(c);
+        let d=l.slice(m.index+c.length,i+1<ms.length?ms[i+1].index:l.length).replace(/^[\s:\-–—.,)]+/,'').replace(/[\s,;(\-–—]+$/,'');
+        if(d.length<4&&ms.length===1)d=l.slice(0,m.index).replace(/^(nj|njsls|standards?)\b[\s:]*/i,'').replace(/[\s:\-–—(]+$/,'');
+        d=d.replace(/\s*(for example|e\.g\.)[\s\S]*$/i,'');
+        out.push(c+(d.length>3?' — '+clip(d,14):''))})}
+    if(!out.length)out=items.slice(0,3).map(o=>clip(o.t,20));
+    return {sum:out.map(x=>'- '+x).join('\n'),full};}
+  const [cap,n]=LIM[f]||[6,24];
+  if(f==='materials'){const seen=new Set();
+    for(const {t:l} of items){const parts=(l.split(',').length>2&&l.length<400)?l.split(/[,;]\s*|\s+and\s+(?=\S+$)/):[l];
+      for(let x of parts){x=capFirst(clip(x.replace(/^(and|or)\s+/i,'').replace(/\.$/,'').trim(),n));const k=x.toLowerCase();if(x.length>1&&!seen.has(k)){seen.add(k);out.push(x)}}}
+  }else if(f==='activities'){let label='';
+    for(const {t:l} of items){
+      if(l.length<=45&&(/:$/.test(l)||PHASE.test(l))&&!/[.!?]$/.test(l)){label=l.replace(/:$/,'');continue}
+      let lab=label,body=l;const ci=l.indexOf(':');
+      if(ci>0&&ci<=45&&(PHASE.test(l)||/\bmin/i.test(l.slice(0,ci)))){lab=l.slice(0,ci);body=l.slice(ci+1)}
+      body=deFill(body.trim());if(body.length<2&&!lab)continue;
+      const tm=mins(lab+' '+l);let head=lab;if(tm&&!/\d\s*min/i.test(head))head=head?head+' ('+tm+')':tm;
+      out.push((head?head+': ':'')+clip(body.replace(/^\(?\d{1,3}\s*(minutes?|mins?)\)?[\s:\-–]*/i,''),n));label=''}
+    if(out.length>cap)out=[...out.slice(0,cap-1),out[out.length-1]];
+  }else{const seen=new Set();
+    const pieces=items.flatMap(o=>!o.b&&o.t.split(' ').length>n&&f!=='objectives'?(o.t.match(/.{12,}?[.!?](?=\s+[A-Z(“"]|$)|.+$/g)||[o.t]).map(t=>({t:t.trim()})):[o]);
+    for(const {t:l} of pieces){const x=clip(deFill(l.replace(/:$/,'')),n),k=x.toLowerCase();
+      if(x.length>2&&!seen.has(k)&&!/^(students will be able to|objectives?|swbat)$/i.test(x)){seen.add(k);out.push(x)}}}
+  return {sum:out.slice(0,cap).map(x=>'- '+x).join('\n'),full};
 }
 async function aiExtract(sample,text,cls){
   const prompt=`You are helping a New Jersey teacher fill in a daily lesson plan from an uploaded lesson document.
@@ -777,13 +837,21 @@ async function handlePdf(file){
   const sample=await within(sampleP,6000);
   if(sample){msg.innerHTML='<span class="spin"></span> Pulling out objectives, standards and activities…';
     try{const v=await aiExtract(sample,text,cls);if(v&&typeof v==='object'){r={};for(const k of ['title',...FIELDS.map(f=>f[0])]){const x=v[k];r[k]=Array.isArray(x)?x.join('\n'):(x==null?'':String(x))}how='with Claude'}}catch(e){if(e?.code==='not_granted')how='';}}
-  if(!r){r=heuristic(text);how='by matching section headings'}
-  undo=snap();let n=0;
+  let ver=null;
+  if(!r){r=heuristic(text);how='by matching section headings';ver={};
+    for(const [f] of FIELDS){const v=tidyField(f,r[f]);if(v.full)ver[f]=v}
+    r.title=reflow(r.title).map(o=>o.t).join(' ').replace(/^(lesson( plan)?|title|topic)\s*[:\-–]\s*/i,'');}
+  undo=snap();let n=0;const mode=ls.get('lp_pdfMode')||'sum';
   if(r.title&&!$('#f_title').value.trim())$('#f_title').value=r.title.slice(0,140);
-  for(const [f] of FIELDS){if((r[f]||'').trim()){$('#f_'+f).value=r[f].trim();n++}}
+  for(const [f] of FIELDS){const v=ver?(ver[f]?.[mode]||ver[f]?.full||''):(r[f]||'').trim();if(v){$('#f_'+f).value=v;n++}}
   let added=0;if(n&&!$('#f_differentiation').value.trim())added=suggestDiff(true);
   S.open.p.pdfName=file.name;renderChips();touch();
-  showUndo(n?`Filled ${n} of 6 sections from ${file.name} ${how}.${added?` The PDF had no differentiation, so ${added} suggested ideas were added — check they fit your students.`:''} Review and edit below.`:`Couldn't find lesson sections in ${file.name}. Paste or type them below.`);
+  const base=n?`Filled ${n} of 6 sections from ${file.name} ${how}.${added?` The PDF had no differentiation, so ${added} suggested ideas were added — check they fit your students.`:''}`:`Couldn't find lesson sections in ${file.name}. Paste or type them below.`;
+  const show=m=>showUndo(base+(n&&ver?(m==='sum'?' Long sections were shortened to key points.':' Showing the full text from the PDF.'):'')+(n?' Review and edit below.':''),
+    n&&ver?{label:m==='sum'?'Show full text':'Show summary',fn:()=>{const to=m==='sum'?'full':'sum';
+      for(const f in ver){const el=$('#f_'+f);if(el.value===ver[f][m]||!el.value.trim())el.value=ver[f][to]}
+      try{ls.set('lp_pdfMode',to)}catch(e){}touch();renderChips();show(to)}}:null);
+  show(mode);
 }
 async function suggestStandards(){
   const sample=await within(sampleP,6000);if(!sample)return;const b=$('#suggest'),cls=S.classes[S.cur];
