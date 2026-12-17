@@ -268,6 +268,21 @@ body{margin:0}
 .rdr .rl time{color:var(--mute);font-size:13px;grid-row:span 2}.rdr .rl small{color:var(--mute)}
 .rdr .rp{border:1px solid var(--line);border-radius:14px;background:var(--card);padding:16px 18px}
 .rdr .ro{display:inline-block;font-size:12px;font-weight:700;background:var(--soft);border-radius:6px;padding:2px 8px;color:var(--mute);margin-bottom:8px}
+.rdr .rb.calm{grid-template-columns:minmax(0,1.35fr) minmax(0,1fr)}
+@media(max-width:900px){.rdr .rb.calm{grid-template-columns:minmax(0,1fr)}}
+.rtool{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+.rcal{border:1px solid var(--line);border-radius:14px;background:var(--card);overflow:hidden}
+.rch{display:flex;align-items:center;gap:8px;padding:10px 12px;flex-wrap:wrap}.rch h3{flex:1;font-size:18px;min-width:7em}.rch .btn{min-height:40px;font-size:14px}
+.rch .btn[aria-pressed=true]{outline:2px solid var(--blue2)}
+.rcg{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:1px;background:var(--line);border-top:1px solid var(--line)}
+.rdw{background:var(--soft);padding:6px;font-size:12px;font-weight:600;color:var(--mute)}
+.rcd{background:var(--card);min-height:84px;padding:5px;display:flex;flex-direction:column;gap:3px;text-align:left;border:0;border-radius:0;font:inherit;color:inherit;font-size:12px}
+.rcd.wk{background:var(--wk)}.rcd.out{background:var(--soft)}.rcd.out>*,.rcd.nr>*{opacity:.5}
+button.rcd{cursor:pointer}button.rcd:hover{outline:2px solid var(--blue2);outline-offset:-2px}.rcd.on{outline:3px solid var(--blue2);outline-offset:-3px}
+.rcd .n{font-weight:700;font-size:14px}
+.rcp{border-left:4px solid var(--c);background:color-mix(in srgb,var(--c) 14%,transparent);border-radius:0 6px 6px 0;padding:2px 5px;font-weight:600;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
+.rcc{font-size:11px;font-weight:700;color:var(--blue2)}
+@media(max-width:600px){.rcd{min-height:52px;align-items:center}.rcp,.rcc{display:none}button.rcd::after{content:"";width:8px;height:8px;border-radius:50%;background:var(--blue2)}}
 .acct{display:flex;flex-wrap:wrap;align-items:center;justify-content:flex-end;gap:6px 10px;font-size:14px;color:#cfdaf5}
 .acct span{overflow-wrap:anywhere}
 .acct button{background:none;border:1px solid rgba(255,255,255,.55);color:#fff;border-radius:10px;min-height:40px;padding:4px 14px;font-weight:600;font-size:14px}
@@ -733,6 +748,17 @@ function openReader(id){const rv=BOSS.theirs.find(r=>r.id===id)||BOSS.mine.find(
   if(!BOSS.cUnsub[id])watchComments(rv);
   $('#rdr').hidden=false;document.body.style.overflow='hidden';renderReader();setTimeout(()=>$('#rdClose')?.focus(),0)}
 function closeReader(){try{BOSS.rdUnsub?.()}catch{};BOSS.rdUnsub=null;BOSS.rd=null;const r=$('#rdr');if(r&&!r.hidden){r.hidden=true;r.innerHTML='';document.body.style.overflow=''}}
+function rdrCal(R,rv,cm,selK,gen){const d0=parseKey(rv.from),y=R.cy??d0.getFullYear(),m=R.cm??d0.getMonth(),first=new Date(y,m,1),start=new Date(y,m,1-first.getDay());
+  const by={};for(const p of R.plans||[])(by[p.date]=by[p.date]||[]).push(p);
+  const ym=`${y}-${pad(m+1)}`,minM=rv.from.slice(0,7),maxM=rv.to.slice(0,7);
+  let h=`<section class="rcal" aria-label="Calendar"><div class="rch"><button type="button" class="ib" data-rcm="-1" ${ym<=minM?'disabled':''} aria-label="Previous month">‹</button><h3>${MONTHS[m]} ${y}</h3><button type="button" class="ib" data-rcm="1" ${ym>=maxM?'disabled':''} aria-label="Next month">›</button>
+    <button type="button" class="btn ghost" data-rsel="|" aria-pressed="${selK==='|'}">General comments${gen?' ('+gen+')':''}</button></div><div class="rcg">`+DOW.map(d=>`<div class="rdw">${d}</div>`).join('');
+  for(let i=0;i<42;i++){const d=new Date(start);d.setDate(start.getDate()+i);if(i===35&&d.getMonth()!==m)break;
+    const k=dkey(d),ps=by[k]||[],nc=cm.filter(c=>c.date===k).length,on=ps.some(p=>p.cls+'|'+k===selK);
+    const cl=['rcd',d.getMonth()!==m&&'out',d.getDay()%6===0&&'wk',(k<rv.from||k>rv.to)&&'nr',on&&'on'].filter(Boolean).join(' ');
+    const inner=`<span class="n">${d.getDate()}</span>`+ps.map(p=>`<span class="rcp" data-rsel="${esc(p.cls+'|'+k)}" style="--c:${esc(rv.classes?.[p.cls]?.color||'#2a56b8')}">${esc(p.title||firstLine(p.objectives)||'Lesson plan')}</span>`).join('')+(nc?`<span class="rcc">${nc===1?'1 comment':nc+' comments'}</span>`:'');
+    h+=ps.length?`<button type="button" class="${cl}" data-rsel="${esc(ps[0].cls+'|'+k)}" aria-pressed="${on}" aria-label="${esc(fmtDay(k)+': '+ps.map(p=>p.title||'Lesson plan').join(', ')+(nc?', '+nc+(nc===1?' comment':' comments'):''))}">${inner}</button>`:`<div class="${cl}">${inner}</div>`}
+  return h+`</div>${R.plans&&!R.plans.length?'<p class="none" style="padding:10px 12px;margin:0">No lesson plans in these dates yet.</p>':''}</section>`}
 function renderReader(){const R=BOSS.rd,el=$('#rdr');if(!R||!el)return;const rv=R.rv,uid=CLOUD.user?.uid,own=rv.owner===uid,cm=BOSS.cmts[rv.id]||[];
   const items=[{k:'|',p:null}].concat((R.plans||[]).map(p=>({k:p.cls+'|'+p.date,p})));
   if((R.sel==null&&R.plans)||(R.sel!=null&&R.plans&&!items.some(i=>i.k===R.sel)))R.sel=(items[1]||items[0]).k;
@@ -741,13 +767,17 @@ function renderReader(){const R=BOSS.rd,el=$('#rdr');if(!R||!el)return;const rv=
   const cols=Object.values(rv.classes||{}),c1=cols.length===1?cols[0].color:'';
   const sel=items.find(i=>i.k===selK),[scls,sdate]=selK.split('|'),cl=rv.classes?.[scls];
   const thread=cm.filter(c=>(c.cls||'')+'|'+(c.date||'')===selK).map(c=>cmtHTML({...c,rid:rv.id},own)).join('')||`<p>${sel.p?'No comments on this plan yet.':'No general comments yet.'}</p>`;
+  const canCal=['month','year'].includes(rv.kind);if(R.mode==null)R.mode=canCal&&ls.get('rdrMode','list')==='cal'?'cal':'list';
+  const useCal=canCal&&R.mode==='cal';
+  if(R.cy==null&&R.plans){const d=parseKey(sel.p?sdate:(R.plans[0]?.date||rv.from));R.cy=d.getFullYear();R.cm=d.getMonth()}
   const lst=el.querySelector('.rl')?.scrollTop||0;
   keepText('rcText',()=>{el.innerHTML=`<header class="pad"${c1?` style="--c:${esc(c1)}"`:''}><div class="rh"><div><h2 id="rdrH">${own?'Preview: what your supervisor sees':esc(rv.ownerName||rv.ownerEmail)+'\u2019s lesson plans'}</h2>
       <p>${esc(clsNames(rv))} · ${esc(rv.label)} · ${own?'Shared with '+esc(rv.bossEmail):'You can read and comment'}</p></div><button type="button" class="btn" id="rdClose">Close</button></div>
       ${rv.note?`<div class="rnote">${esc(rv.note)}</div>`:''}</header>
-    <div class="rb pad"><nav class="rl" aria-label="Lesson plans">${items.map(i=>{const n=cnt(i.k),c=i.p&&rv.classes?.[i.p.cls];
+    <div class="rb pad${useCal?' calm':''}">${canCal?`<div class="rtool"><div class="seg" role="group" aria-label="How to show the plans"><button type="button" data-rmode="list" aria-pressed="${!useCal}">List</button><button type="button" data-rmode="cal" aria-pressed="${useCal}">Calendar</button></div></div>`:''}
+      ${useCal?rdrCal(R,rv,cm,selK,cnt('|')):`<nav class="rl" aria-label="Lesson plans">${items.map(i=>{const n=cnt(i.k),c=i.p&&rv.classes?.[i.p.cls];
         return `<button type="button" data-rsel="${esc(i.k)}" aria-current="${i.k===selK}"><time>${i.p?esc(fmtDay(i.p.date)):'All'}</time><span>${i.p?esc(i.p.title||firstLine(i.p.objectives)||'Lesson plan'):'General comments'}</span><small>${i.p&&cols.length>1?esc(c?.name||'')+' · ':''}${n?n+(n===1?' comment':' comments'):i.p?'':'About all of these plans'}</small></button>`}).join('')}
-        ${R.plans&&!R.plans.length?'<p class="none" style="padding:8px">No lesson plans in these dates yet.</p>':''}${R.plans?'':'<p class="none" style="padding:8px">Loading…</p>'}</nav>
+        ${R.plans&&!R.plans.length?'<p class="none" style="padding:8px">No lesson plans in these dates yet.</p>':''}${R.plans?'':'<p class="none" style="padding:8px">Loading…</p>'}</nav>`}
       <section class="rp" id="rpanel" aria-live="polite"><span class="ro">Comment only</span>
         ${sel.p?`<h3 style="margin:0">${esc(parseKey(sdate).toLocaleDateString(undefined,{weekday:'long',month:'long',day:'numeric',year:'numeric'}))}</h3><p style="margin:2px 0 12px;color:var(--mute)">${esc(cl?.name||'')}${cl?.subject?' · '+esc(cl.subject):''}</p><div class="pv" style="--c:${esc(cl?.color||'var(--blue2)')}">${planView(sel.p,FIELDS)}</div>`
           :`<h3 style="margin:0 0 6px">General comments</h3><p style="margin:0;color:var(--mute)">Comments about ${esc(rv.label)} as a whole.</p>`}
@@ -814,7 +844,9 @@ $('#bossBody').addEventListener('click',async e=>{const t=e.target.closest('butt
   else if(t.dataset.bstop){if(t.dataset.sure)stopBoss(t.dataset.bstop);else{t.dataset.sure='1';t.textContent='Stop sharing? They lose access and comments are deleted.'}}});
 document.addEventListener('click',async e=>{const t=e.target.closest('button');if(!t)return;
   if(t.dataset.rdopen)openReader(t.dataset.rdopen);
-  else if(t.dataset.rsel!=null&&BOSS.rd){BOSS.rd.sel=t.dataset.rsel;$('#rcText')&&($('#rcText').value='');renderReader();if(matchMedia('(max-width:800px)').matches)$('#rpanel')?.scrollIntoView({behavior:'smooth'})}
+  else if(t.dataset.rmode&&BOSS.rd){BOSS.rd.mode=t.dataset.rmode;ls.set('rdrMode',t.dataset.rmode);renderReader()}
+  else if(t.dataset.rcm&&BOSS.rd){const R=BOSS.rd,d=new Date(R.cy,R.cm+ +t.dataset.rcm,1);R.cy=d.getFullYear();R.cm=d.getMonth();renderReader()}
+  else if((e.target.closest('[data-rsel]')||t).dataset.rsel!=null&&BOSS.rd){BOSS.rd.sel=(e.target.closest('[data-rsel]')||t).dataset.rsel;$('#rcText')&&($('#rcText').value='');renderReader();if(matchMedia('(max-width:800px)').matches)$('#rpanel')?.scrollIntoView({behavior:'smooth'})}
   else if(t.id==='rdClose')closeReader();
   else if(t.id==='rcPost'&&BOSS.rd){const [c,d]=(BOSS.rd.sel||'|').split('|');t.disabled=true;if(await postComment(BOSS.rd.id,c,d,$('#rcText').value)){$('#rcText').value='';toast('Comment posted')}t.disabled=false}
   else if(t.id==='bcPost'&&S.open){t.disabled=true;if(await postComment(t.dataset.rid,S.cur,S.open.date,$('#bcText').value)){$('#bcText').value='';toast('Posted')}t.disabled=false}
